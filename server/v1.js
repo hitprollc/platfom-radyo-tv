@@ -188,7 +188,7 @@ const CAT = [
   ]],
 ];
 /** Wout ki pa nan API a: paj piblik yo, kont moun nan menm, ak ti detay panel la sèlman bezwen. */
-export const SKIP = [/^\w+ \/api\/pub\//, /^\w+ \/api\/me\b/, /^\w+ \/api\/(apikeys|setup|login|logout|invite)\b/, /^GET \/api\/ch\/:ch\/(banners\/:id\/image|captions\/:id\/video)$/, /mak\/(tounen|imaj)/, /^DELETE \/api\/deyo$/, /^GET \/api\/deyo\/vod$/, /^GET \/api\/kle/, /\/api\/mesaj\/lyen/];
+export const SKIP = [/^\w+ \/api\/pub\//, /^\w+ \/api\/me\b/, /^\w+ \/api\/(apikeys|setup|login|logout|invite)\b/, /^GET \/api\/ch\/:ch\/(banners\/:id\/image|captions\/:id\/video)$/, /mak\/(tounen|imaj)/, /^DELETE \/api\/deyo$/, /^GET \/api\/deyo\/vod$/, /^GET \/api\/kle/, /\/api\/mesaj\/lyen/, /\/api\/app\/kod/];
 
 const inner = (p) => (p === C ? '/api/ch/:ch' : p.startsWith(C + '/') ? '/api/ch/:ch' + p.slice(C.length) : '/api' + p);
 const reOf = (p) => new RegExp('^/api/v1' + (p === '/' ? '/?' : p.replace(/\./g, '\\.').replace(/:(\w+)/g, '(?<$1>[^/]+)')) + '$');
@@ -203,7 +203,7 @@ ext.v1 = (m, p) => {
 };
 
 // ───────────── Kòmanse ─────────────
-route('GET /api/v1-enfo', { me: 1 }, (cx) => { const u = cx.user, k = u.key && get('SELECT until, rate, danger FROM apikeys WHERE id=?', u.key.id); return { version: VERSION, time: now(), user: { name: u.name, admin: u.admin }, key: k ? { name: u.key.name, until: k.until || null, rate: k.rate, danger: !!k.danger } : null, channels: all('SELECT id, slug, name, type FROM channels ORDER BY id').filter((c) => can(u, c.id)).map((c) => ({ ...c, perms: u.admin ? ['*'] : [...u.access.get(c.id)] })) }; });
+route('GET /api/v1-enfo', { me: 1 }, (cx) => { const u = cx.user, k = u.key && get('SELECT until, rate, danger FROM apikeys WHERE id=?', u.key.id); return { name: setting('brand') || 'Tanbou', version: VERSION, time: now(), user: { name: u.name, admin: u.admin }, key: k ? { name: u.key.name, until: k.until || null, rate: k.rate, danger: !!k.danger } : null, channels: all('SELECT id, slug, name, type FROM channels ORDER BY id').filter((c) => can(u, c.id)).map((c) => ({ ...c, perms: u.admin ? ['*'] : [...u.access.get(c.id)] })) }; });
 
 /** Yon repons ki rete nan memwa, pou chak aksyon nan yon lo. */
 const mem = () => ({ headersSent: false, h: {}, setHeader() {}, getHeader() {}, removeHeader() {}, writeHead(s) { this.headersSent = true; this.s = s; return this; }, end(b) { this.b = b; this.writableEnded = true; }, once() {}, on() {} });

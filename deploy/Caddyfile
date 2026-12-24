@@ -1,6 +1,14 @@
-{$SITE} {
-	header Strict-Transport-Security "max-age=15552000"
+(platfom) {
 	reverse_proxy app:8080 {
 		flush_interval -1
 	}
+}
+{$SITE} {
+	header Strict-Transport-Security "max-age=15552000"
+	import platfom
+}
+# Moun ki antre ak IP sèvè a: sètifika install.sh te fè a. App admin an konpare anprent li anvan li voye kle a.
+:443 {
+	tls /tls/cert.pem /tls/key.pem
+	import platfom
 }

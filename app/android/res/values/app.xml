@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="non">Tanbou Admin</string>
+  <color name="fon">#f3f5f8</color>
+  <color name="ikon">#cf4c10</color>
+  <style name="App" parent="@android:style/Theme.Material.Light.NoActionBar"><item name="android:windowBackground">@color/fon</item><item name="android:statusBarColor">@android:color/transparent</item><item name="android:navigationBarColor">@android:color/transparent</item></style>
+</resources>

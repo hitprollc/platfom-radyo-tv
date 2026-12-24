@@ -7,6 +7,7 @@ services:
     environment:
       SETUP_CODE: ${SETUP_CODE:-}
       TURN_SECRET: ${TURN_SECRET:-}
+      HTTPS_PORT: ${HTTPS_PORT:-443}
     volumes:
       - ./data:/data
     tmpfs:
@@ -28,6 +29,7 @@ services:
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - ./data-caddy:/data
+      - ./data/tls:/tls:ro
     ports:
       - "80:80"
       - "${HTTPS_PORT:-443}:443"

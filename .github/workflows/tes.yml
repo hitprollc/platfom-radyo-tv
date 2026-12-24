@@ -24,5 +24,11 @@ jobs:
           sudo docker compose exec -T app whisper-cli --version
           sudo docker compose exec -T app test -s /usr/local/share/whisper/silero.bin
           sudo ss -lun | grep -q ':3478 '
+          # Koneksyon chifre ak IP a: menm sètifika ak sa app la ap konpare a.
+          a=$(sudo openssl x509 -in data/tls/cert.pem -noout -fingerprint -sha256)
+          b=$(openssl s_client -connect 127.0.0.1:8443 </dev/null 2>/dev/null | openssl x509 -noout -fingerprint -sha256)
+          test "$a" = "$b"
+          ip=$(sudo openssl x509 -in data/tls/cert.pem -noout -ext subjectAltName | sed -n 's/.*IP Address://p')
+          sudo curl -fsS --cacert data/tls/cert.pem --connect-to "$ip:8443:127.0.0.1:8443" -o /dev/null -w '%{http_code}\n' "https://$ip:8443/app/"
       - if: failure()
         run: sudo ss -ltnp; sudo docker compose ps -a; sudo docker compose logs --tail 60

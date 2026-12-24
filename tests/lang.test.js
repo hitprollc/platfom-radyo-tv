@@ -9,12 +9,13 @@ import { parse } from 'acorn';
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'lang-'));
 const { DICT, accept, choose, fields, mod, ours, tr } = await import('../server/lang.js'), { scan, translate } = await import('../server/tradui.js');
 const WEB = new URL('../web/', import.meta.url), files = fs.readdirSync(WEB).filter((f) => f.endsWith('.js')), L = ['fr', 'en', 'es'];
+const APP = new URL('../app/www/', import.meta.url), every = [...files.map((f) => [f, new URL(f, WEB)]), ...fs.readdirSync(APP).filter((f) => f.endsWith('.js')).map((f) => ['app-' + f, new URL(f, APP)])];
 const PH = (s) => (s.match(/\{\d+\}/g) || []).sort().join(), same = new Set(JSON.parse(fs.readFileSync(new URL('lang-menm.json', import.meta.url), 'utf8')));
 /** Sa ki sanble yon tèks: yon majiskil oswa yon aksan, epi se pa yon desen, yon estil oswa yon metòd HTTP. */
 const looks = (k) => /^\p{Lu}|[èòà]/u.test(k) && !/^[A-Z][\d ]|^[A-Z]{2,6}$|[;]|^M\{|=\{/.test(k) && /\p{Ll}/u.test(k);
 
-test('chak tèks nan panel la ak sit yo tradui nan 3 lang yo', () => {
-  const miss = []; for (const f of files) for (const { key: k } of scan(fs.readFileSync(new URL(f, WEB), 'utf8'))) if (looks(k) && !same.has(k)) for (const l of L) if (!Object.hasOwn(DICT[l], k) && !Object.hasOwn(DICT[l], `${f}/${k}`)) miss.push(`${l} ${f}: ${k}`);
+test('chak tèks nan panel la ak sit yo ak app la tradui nan 3 lang yo', () => {
+  const miss = []; for (const [f, u] of every) for (const { key: k } of scan(fs.readFileSync(u, 'utf8'))) if (looks(k) && !same.has(k)) for (const l of L) if (!Object.hasOwn(DICT[l], k) && !Object.hasOwn(DICT[l], `${f}/${k}`)) miss.push(`${l} ${f}: ${k}`);
   assert.deepEqual(miss, [], 'Mete tradiksyon yo nan server/lang/*.json (oswa nan tests/lang-menm.json si mo a pa chanje)');
 });
 test('3 lang yo gen menm tèks, ak menm valè ladan yo', () => {

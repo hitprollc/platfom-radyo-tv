@@ -27,6 +27,7 @@ import './mak.js';
 import './koule.js';
 import './v1.js';
 import './mesaj.js';
+import './app.js';
 import './public.js';
 
 // Yon live ki te koupe paske sèvè a te etenn: nou sove sa ki te deja anrejistre a.

@@ -133,6 +133,19 @@ Administrasyon, **Mesaj ak alèt**. Paj la montre etap yo pou chak kanal.
 - **Sekirite:** chak telefòn konekte ak yon kont, epi li gen dwa kont sa a sèlman. Yon gwoup resevwa alèt men li pa bay kòmand. Tout kòmand ekri nan istorik ekip la.
 - **Lè pou pa deranje:** yon chèn ki tonbe, yon disk plen, yon silans oswa yon kopi ki echwe pase kanmèm.
 
+## App admin
+
+Yon app pou jere platfòm nan sou telefòn ou, ak plizyè sèvè nan yon sèl app: chèn yo, sa k ap jwe, medya, playlist, odyans, alèt, sante sèvè a, kopi sekou ak ekip la.
+
+- **Android**: `app/android/bati.sh` konstwi APK a (GitHub fè l poukont li nan aksyon "App Android").
+- **iPhone ak òdinatè**: menm app la nan navigatè a, sou `/app`. Sou iPhone, "Ajoute sou ekran akèy la".
+
+Konekte yon sèvè: nan panel la, Administrasyon, API jesyon, Kle yo, "Konekte app la", epi eskane kòd QR la. Oswa ekri adrès la (domèn oswa IP) ak yon kle API.
+
+Sekirite: chak telefòn gen pwòp kle pa l, ou ka efase l nan panel la. Sou Android, kle yo chifre nan kòf telefòn nan, epi app la ka mande anprent ou. San non domèn, `install.sh` fè yon sètifika pou IP a: app la montre anprent li, epi li refize konekte si l janm chanje.
+
+Alèt sou Android: "Touswit" (app la rete konekte) oswa "Chak 15 minit" (mwens batri). Yon bouton sou alèt la relanse chèn nan.
+
 ## Jere l
 
 Lanse kòmand sa yo nan dosye `platfom` la.

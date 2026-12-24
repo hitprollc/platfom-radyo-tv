@@ -1,0 +1,52 @@
+// Tès app la sou yon telefòn Android similye, ak yon platfòm ki vrèman enstale sou menm machin nan.
+//   node app/android/tes.mjs KÒD_ENSTALASYON   (adb konekte, platfòm nan sou pò 80 ak 8443)
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+
+const [, , SETUP] = process.argv, B = 'http://localhost', PKG = 'app.platfom.admin', OUT = 'app/android/out/ekran'; fs.mkdirSync(OUT, { recursive: true });
+const sh = (c, ...a) => execFileSync(c, a, { encoding: 'utf8', maxBuffer: 1 << 26 }), adb = (...a) => sh('adb', ...a), S = (c) => adb('shell', c), nap = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const J = async (m, u, b, h = {}) => { const r = await fetch(B + u, { method: m, headers: { 'x-req': '1', ...(b && !Buffer.isBuffer(b) && { 'content-type': 'application/json' }), ...h }, body: Buffer.isBuffer(b) ? b : b && JSON.stringify(b) }); const t = await r.text(); if (!r.ok) throw new Error(`${m} ${u}: ${r.status} ${t.slice(0, 200)}`); return Object.assign(JSON.parse(t), { ck: r.headers.get('set-cookie') }); };
+let n = 0; const shot = (k) => fs.writeFileSync(`${OUT}/${String(++n).padStart(2, '0')}-${k}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 }));
+const dec = (s) => s.replace(/&quot;/g, '"').replace(/&apos;|&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(d)).replace(/&amp;/g, '&');
+/** Sa ki sou ekran an: chak eleman ak tèks li epi mitan li. */
+const ui = () => { let x = ''; for (let i = 0; i < 4 && !x.includes('<node'); i++) try { S('uiautomator dump /sdcard/u.xml'); x = S('cat /sdcard/u.xml'); } catch { /* ekran an ap chanje */ } return [...x.matchAll(/<node [^>]+>/g)].map(([s]) => { const g = (k) => dec(new RegExp(` ${k}="([^"]*)"`).exec(s)?.[1] || ''), [a, b, c, d] = (g('bounds').match(/\d+/g) || []).map(Number); return { t: g('text') || g('content-desc') || g('hint'), c: g('class'), x: (a + c) >> 1, y: (b + d) >> 1 }; }); };
+const see = async (re, ms = 30000) => { const end = Date.now() + ms; let L; do { L = ui(); const e = L.find((z) => (typeof re === 'function' ? re(z) : re.test(z.t))); if (e) return e; await nap(700); } while (Date.now() < end); shot('PA-JWENN'); throw new Error(`pa jwenn ${re}: ${L.map((z) => z.t).filter(Boolean).join(' | ').slice(0, 900)}`); };
+const tap = async (re, ms) => { const e = await see(re, ms); S(`input tap ${e.x} ${e.y}`); await nap(900); }, ok = (x) => console.log('✓', x);
+const shade = async (re, ms = 40000) => { S('cmd statusbar expand-notifications'); try { return await see(re, ms); } finally { shot('notifikasyon'); } }, hide = () => S('cmd statusbar collapse');
+
+// ── Yon platfòm ak yon radyo ki gen mizik, epi yon TV ──
+const ck = (await J('POST', '/api/setup', { code: SETUP, name: 'Admin', email: 'admin@example.com', pass: 'yonlongmodpas', brand: 'Tanbou' })).ck.split(';')[0], C = { cookie: ck };
+const key = (await J('POST', '/api/apikeys', { name: 'tès', perms: ['sistem'], danger: true }, C)).key, K = { authorization: 'Bearer ' + key }, api = (m, u, b) => J(m, '/api/v1' + u, b, K);
+let L = await api('GET', '/channels'); if (!L.some((c) => c.type === 'rd')) await api('POST', '/channels', { type: 'rd', name: 'Rasin FM' }); if (!L.some((c) => c.type === 'tv')) await api('POST', '/channels', { type: 'tv', name: 'Kilti TV' }); L = await api('GET', '/channels'); const rd = L.find((c) => c.type === 'rd'), tv = L.find((c) => c.type === 'tv');
+sh('ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=330:d=90', '-metadata', 'title=Lanme Ble', '-b:a', '96k', '/tmp/a.mp3'); sh('ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=s=640x360:r=25:d=40', '-f', 'lavfi', '-i', 'sine=440:d=40', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-shortest', '/tmp/v.mp4');
+for (const [c, f] of [[rd, 'a.mp3'], [tv, 'v.mp4']]) { const p = (await api('GET', `/channels/${c.id}/playlists`))[0]; await J('PUT', `/api/v1/channels/${c.id}/upload?name=${f}${p ? '&playlist=' + p.id : ''}`, fs.readFileSync('/tmp/' + f), K); await api('POST', `/channels/${c.id}/power`, { do: 'on' }).catch(() => {}); }
+for (let i = 0; i < 60; i++) { L = await api('GET', '/channels'); if (L.every((c) => c.status === 'auto')) break; await nap(2000); } console.log(L.map((c) => `${c.name}: ${c.status}`).join(', '));
+
+// ── App la: enstale, louvri, konekte ak IP epi verifye anprent lan ──
+adb('install', '-r', '-g', 'app/android/out/admin.apk'); S(`cmd locale set-app-locales ${PKG} --locales fr-FR || true`); S('logcat -c'); S(`am start -W -n ${PKG}/.Paj`); await nap(4000); ok('app la louvri');
+const fr = await see(/Ajouter un serveur|Ajoute yon sèvè|Add a server/, 60000); shot('akèy'); S(`input tap ${fr.x} ${fr.y}`); await see(/^(Connecter|Se connecter|Konekte|Connect|Sign in|Log in)$/);
+const F = ui().filter((z) => z.c.endsWith('EditText')); if (F.length !== 2) throw new Error('2 chan: ' + JSON.stringify(F)); S(`input tap ${F[0].x} ${F[0].y}`); await nap(1500); S('input text 10.0.2.2:8443'); S('input keyevent 61'); await nap(500); S(`input text ${key}`); await nap(500); S('input keyevent 66');
+await see(/Vérifier le serveur|Verifye sèvè a|Check the server/, 30000); const want = sh('sudo', 'openssl', 'x509', '-in', 'data/tls/cert.pem', '-noout', '-fingerprint', '-sha256').split('=')[1].replace(/[:\s]/g, ''); if (!ui().map((z) => z.t.replace(/\s/g, '')).join('').includes(want)) throw new Error('anprent lan pa menm'); shot('anprent'); ok('anprent sètifika a se vrè a');
+await tap(/C.est la même|Se menm nan|It matches/); await see(/Rasin FM|Tanbou FM/, 20000); await nap(2500); shot('chèn'); ok('konekte ak IP, HTTPS, san domèn');
+
+// ── Koute ak gade: sèvè a menm konte moun yo ──
+const listen = async (c) => { for (let i = 0; i < 20; i++) { if ((await api('GET', `/channels/${c.id}/live`)).viewers > 0) return true; await nap(1000); } return false; };
+await tap(new RegExp('^' + rd.name)); await tap(/Écouter la radio|Koute radyo|Listen to/); const r1 = await listen(rd); shot('radyo'); console.log(r1 ? '✓' : '✗', 'radyo a jwe nan app la'); S('input keyevent 4'); await see(new RegExp('^' + tv.name));
+await tap(new RegExp('^' + tv.name)); await tap(/Regarder le signal|Gade siyal|Watch the/); const r2 = await listen(tv); await nap(3000); shot('tv'); console.log(r2 ? '✓' : '✗', 'TV a jwe nan app la'); S('input keyevent 4'); await see(/^(Serveur|Sèvè|Server)$/); await tap(/^(Serveur|Sèvè|Server)$/); await see(/Processeur|Pwosesè|Processor/); shot('sèvè');
+
+// ── Alèt touswit: motè radyo a tonbe pandan app la fèmen ──
+S('input keyevent 4'); await tap(/Réglages de l.app|Reglaj app la|App settings/); await tap(/Tout de suite|Touswit|Right away/); await nap(2500); shot('reglaj'); S('input keyevent 3'); await nap(4000);
+if (!S(`dumpsys activity services ${PKG}`).includes('isForeground=true')) throw new Error('siveyans lan pa mache'); ok('siveyans lan ap mache');
+sh('sudo', 'docker', 'compose', 'exec', '-T', 'app', 'node', '-e', "for(const d of require('fs').readdirSync('/proc'))if(/^\\d+$/.test(d))try{if(require('fs').readFileSync('/proc/'+d+'/comm','utf8').startsWith('liquidsoap'))process.kill(+d,9)}catch{}");
+await shade(/La chaîne est tombée|Chèn nan tonbe|Channel went down|fonctionne à nouveau|mache ankò|back on air/); hide(); ok('alèt la rive lè chèn nan tonbe');
+
+// ── Bouton Relanse a: yon moun kanpe chèn nan, epi w relanse l depi notifikasyon an ──
+await api('POST', `/channels/${rd.id}/power`, { do: 'off' }); await shade(/La chaîne est arrêtée|Chèn nan kanpe|Channel is off|Channel stopped/); let b = ui().find((z) => /^(Relancer|Relanse|Restart)$/i.test(z.t)); if (!b) { const e = await see(/La chaîne est arrêtée|Chèn nan kanpe|Channel is off/); S(`input swipe ${e.x} ${e.y} ${e.x} ${e.y + 500} 300`); await nap(1000); b = await see(/^(Relancer|Relanse|Restart)$/i); }
+S(`input tap ${b.x} ${b.y}`); let on = false; for (let i = 0; i < 25 && !on; i++) { on = (await api('GET', '/channels')).find((c) => c.id === rd.id).status !== 'off'; await nap(1000); } hide(); if (!on) throw new Error('bouton Relanse a pa mache'); ok('bouton Relanse a relanse chèn nan');
+
+// ── Sèvè a etenn nèt ──
+sh('sudo', 'docker', 'compose', 'stop', 'web'); await shade(/Le serveur ne répond pas|Sèvè a pa reponn|not responding/, 180000); hide(); sh('sudo', 'docker', 'compose', 'start', 'web'); ok('alèt la rive lè sèvè a pa reponn');
+
+// ── Kle a pa janm klè sou disk telefòn nan ──
+adb('root'); await nap(3000); const raw = S(`cat /data/data/${PKG}/shared_prefs/*.xml; grep -rl ${key} /data/data/${PKG} || true`); if (raw.includes(key) || /\/data\/data\/.*\n/.test(raw.split('</map>').at(-1))) throw new Error('kle a klè sou disk la: ' + raw.slice(-300)); ok('kle a chifre sou telefòn nan');
+const crash = S(`logcat -d -b crash | grep ${PKG} | head -20 || true`); if (crash.trim()) throw new Error(crash); ok('pa gen okenn fèmen sanzatann'); if (!r1 || !r2) throw new Error('yon siyal pa jwe');

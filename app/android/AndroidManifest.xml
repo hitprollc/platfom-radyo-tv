@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.platfom.admin">
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <uses-permission android:name="android.permission.CAMERA" />
+  <uses-permission android:name="android.permission.VIBRATE" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+  <uses-feature android:name="android.hardware.camera" android:required="false" />
+  <!-- Kle yo pa janm ale nan sovgad Google la: allowBackup=false. Yon sèvè san HTTPS rete posib, apre yon avètisman nan app la. -->
+  <application android:label="@string/non" android:icon="@mipmap/ikon" android:roundIcon="@mipmap/ikon" android:theme="@style/App" android:allowBackup="false" android:dataExtractionRules="@xml/sovgad" android:usesCleartextTraffic="true" android:supportsRtl="true">
+    <activity android:name=".Paj" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode|density|fontScale|locale|layoutDirection">
+      <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+    </activity>
+    <service android:name=".Siveye" android:exported="false" android:foregroundServiceType="specialUse">
+      <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Keeps a live connection to the user's own streaming servers, to alert them the moment a channel or a server goes down." />
+    </service>
+    <service android:name=".Vizit" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+    <receiver android:name=".Demare" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter></receiver>
+    <receiver android:name=".Aksyon" android:exported="false" />
+  </application>
+</manifest>

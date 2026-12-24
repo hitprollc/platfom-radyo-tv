@@ -24,6 +24,7 @@ COPY --from=whisper /w/models/for-tests-silero-v6.2.0-ggml.bin /usr/local/share/
 COPY package.json ./
 COPY server ./server
 COPY web ./web
+COPY app/www ./app/www
 RUN mkdir -p /data /hls && chown 1000:1000 /data /hls
 ENV NODE_ENV=production NODE_NO_WARNINGS=1 DATA_DIR=/data RUN_DIR=/data/run HLS_DIR=/hls PORT=8080
 # UID 1000 se itilizatè senp ki deja nan imaj Ubuntu a.

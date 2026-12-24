@@ -54,6 +54,12 @@ fi
 
 say "M ap konstwi platfòm nan (kèk minit premye fwa a)"
 docker compose build --pull
+if [ ! -s data/tls/cert.pem ]; then
+  # Sètifika pou antre ak IP a. Li pa janm chanje poukont li: app admin yo sonje anprent li.
+  install -d -o 1000 -g 1000 -m 700 data/tls
+  docker compose run --rm --no-deps -T --entrypoint openssl app req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 3650 \
+    -subj "/CN=$ip" -addext "subjectAltName=IP:$ip" -keyout /data/tls/key.pem -out /data/tls/cert.pem 2>/dev/null || die "Sètifika a pa vle fèt."
+fi
 docker compose up -d --remove-orphans
 
 say "M ap tann li limen"
@@ -64,4 +70,9 @@ done
 case "$SITE" in :*) url="http://$ip";; *) url="https://$SITE";; esac
 echo; echo "  Platfòm nan ap mache."; echo "  Panel:  $url/panel"
 [ "$new" = 1 ] && echo "  Kòd enstalasyon:  $SETUP_CODE"
-case "$SITE" in :*) echo "  San non domèn pa gen HTTPS: kamera ak mikwo nan navigatè a p ap mache."; echo "  Lè w gen youn: sudo bash install.sh live.egzanp.com";; esac; echo
+hp=${HTTPS_PORT:-443}; [ "$hp" = 443 ] && hp="" || hp=":$hp"
+echo "  App admin nan yon navigatè:  $(case "$SITE" in :*) echo "https://$ip$hp";; *) echo "$url";; esac)/app"
+case "$SITE" in :*)
+  echo "  Koneksyon chifre san non domèn: https://$ip$hp. Navigatè a ap avèti w premye fwa a, paske sètifika a se pa w."
+  echo "  Pou retire avètisman an, mete yon non domèn: sudo bash install.sh live.egzanp.com";;
+esac; echo
