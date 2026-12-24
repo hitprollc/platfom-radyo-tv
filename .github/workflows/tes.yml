@@ -12,4 +12,13 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: for f in server/*.js; do node --check "$f"; done && bash -n install.sh
-      - run: docker build -t platfom .
+      - name: Enstale l tankou sou yon vrè sèvè
+        run: |
+          sudo bash install.sh </dev/null
+          sleep 5
+          curl -fsS http://localhost/api/me
+          sudo docker compose ps --format '{{.Service}} {{.State}}'
+          test "$(sudo docker compose ps --status running -q | wc -l)" = 3
+          sudo ss -lun | grep -q ':3478 '
+      - if: failure()
+        run: sudo docker compose logs --tail 60

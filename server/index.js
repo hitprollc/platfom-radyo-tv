@@ -13,6 +13,7 @@ import * as media from './media.js';
 import * as procs from './proc.js';
 import * as aud from './audience.js';
 import { studio } from './studio.js';
+import { check, guestSocket, hostSocket } from './envite.js';
 import './api.js';
 import './public.js';
 
@@ -37,9 +38,12 @@ function stat(cx, f) { const p = path.join(ROOT, 'web', f); if (!p.startsWith(RO
 
 const wss = new WebSocketServer({ noServer: true, maxPayload: 32e6 });
 server.on('upgrade', (req, sock, head) => {
-  const m = /^\/api\/ch\/(\d+)\/studio$/.exec(req.url.split('?')[0]), u = m && userOf(req), c = m && channel(m[1]), o = req.headers.origin;
-  if (!c || !can(u, c.id, 'dj') || (o && new URL(o).host !== (req.headers['x-forwarded-host'] || req.headers.host)) || !c.enabled) return sock.end('HTTP/1.1 403 Forbidden\r\n\r\n');
-  wss.handleUpgrade(req, sock, head, (ws) => studio(ws, c, u));
+  const p = req.url.split('?')[0], no = () => sock.end('HTTP/1.1 403 Forbidden\r\n\r\n'), up = (f) => wss.handleUpgrade(req, sock, head, f); sock.on('error', () => {});
+  let o = req.headers.origin; try { o = !o || new URL(o).host === (req.headers['x-forwarded-host'] || req.headers.host); } catch { o = false; } if (!o) return no();
+  let m = /^\/api\/pub\/envite\/([\w.-]+)$/.exec(p); if (m) { const c = check(m[1]); return c ? up((ws) => guestSocket(ws, c, req)) : no(); }
+  m = /^\/api\/ch\/(\d+)\/(studio|envite)$/.exec(p); const u = m && userOf(req), c = m && channel(m[1]);
+  if (!c?.enabled || !can(u, c.id, 'dj') || (m[2] === 'envite' && c.type !== 'tv')) return no();
+  up((ws) => (m[2] === 'studio' ? studio(ws, c, u) : hostSocket(ws, c, req)));
 });
 
 let bye = false;

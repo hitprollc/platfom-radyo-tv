@@ -84,8 +84,12 @@ route('GET /epg/:slug.xml', { pub: 1 }, (cx) => { const c = CHS(cx), f = (t) => 
 
 // Paj HTML yo
 const CSP = "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; worker-src 'self' blob:; connect-src 'self' ws: wss:; font-src 'self'; object-src 'none'; base-uri 'none'";
-const page = (file, title) => (cx, frame = "'none'") => { cx.res.setHeader('content-security-policy', `${CSP}; frame-ancestors ${frame}`); cx.res.setHeader('cache-control', 'no-cache'); send(cx.res, 200, fs.readFileSync(path.join(ROOT, 'web', file), 'utf8').replaceAll('%BRAND%', xml(title || brand().name)), 'text/html; charset=utf-8'); return cx.res; };
-const panel = page('panel.html'), site = page('site.html');
+const page = (file, title) => (cx, frame = "'none'") => { cx.res.setHeader('content-security-policy', `${CSP}; frame-ancestors ${frame}`); cx.res.setHeader('cache-control', 'no-cache'); send(cx.res, 200, fs.readFileSync(path.join(ROOT, 'web', file), 'utf8').replaceAll('%BRAND%', xml(title || brand().name)).replace('%APP%', cx.url.pathname.startsWith('/radyo') ? 'radyo' : 'tv'), 'text/html; charset=utf-8'); return cx.res; };
+const panel = page('panel.html'), site = page('site.html'), envite = page('envite.html');
+route('GET /envite/:tok', { pub: 1 }, (cx) => envite(cx));
+// Fichye sa yo kite moun enstale panel la, sit TV a oswa sit radyo a kòm yon aplikasyon sou telefòn yo.
+const APPS = { panel: ['/panel', 'Panel', '#1f2433'], tv: ['/tv', 'TV', '#161a26'], radyo: ['/radyo', 'Radyo', '#1565b8'] };
+route('GET /aplikasyon/:w.json', { pub: 1 }, (cx) => { const a = Object.hasOwn(APPS, cx.p.w) && APPS[cx.p.w]; if (!a) throw new Err(404, 'Pa jwenn'); const n = `${brand().name} ${a[1]}`; send(cx.res, 200, JSON.stringify({ id: a[0], name: n, short_name: n, lang: 'ht', start_url: a[0], scope: '/', display: 'standalone', background_color: a[2], theme_color: a[2], icons: [192, 512].flatMap((s) => [{ src: `/static/ikon-${s}.png`, sizes: `${s}x${s}`, type: 'image/png', purpose: 'any' }, { src: `/static/ikon-${s}.png`, sizes: `${s}x${s}`, type: 'image/png', purpose: 'maskable' }]) }), 'application/manifest+json; charset=utf-8'); return cx.res; });
 route('GET /', { pub: 1 }, (cx) => { cx.res.writeHead(302, { location: '/panel' }); cx.res.end(); return cx.res; });
 route('GET /panel', { pub: 1 }, panel);
 for (const p of ['/tv', '/radyo', '/tv/:slug', '/radyo/:slug']) route('GET ' + p, { pub: 1 }, (cx) => site(cx));

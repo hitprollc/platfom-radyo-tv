@@ -6,7 +6,7 @@ RUN npm ci --omit=dev --no-audit --no-fund
 
 FROM ubuntu:24.04
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-      ca-certificates tini tzdata ffmpeg nginx libnginx-mod-rtmp icecast2 liquidsoap fonts-dejavu-core media-types \
+      ca-certificates tini tzdata ffmpeg nginx libnginx-mod-rtmp icecast2 liquidsoap coturn fonts-dejavu-core media-types \
   && rm -rf /var/lib/apt/lists/*
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 WORKDIR /app

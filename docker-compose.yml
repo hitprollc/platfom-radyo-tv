@@ -6,6 +6,7 @@ services:
     restart: unless-stopped
     environment:
       SETUP_CODE: ${SETUP_CODE:-}
+      TURN_SECRET: ${TURN_SECRET:-}
     volumes:
       - ./data:/data
     tmpfs:
@@ -32,4 +33,41 @@ services:
       - "443:443"
       - "443:443/udp"
     depends_on: [app]
+    logging: *logging
+  # Ede envite yo konekte ak estidyo a lè rezo yo a fèmen (STUN ak TURN).
+  turn:
+    image: platfom:latest
+    pull_policy: never
+    depends_on: [app]
+    restart: unless-stopped
+    network_mode: host
+    healthcheck: { disable: true }
+    entrypoint: [tini, --, turnserver, -n]
+    command:
+      - --pidfile=/tmp/turn.pid
+      - --userdb=/tmp/turn.db
+      - --listening-port=3478
+      - --realm=platfom
+      - --use-auth-secret
+      - --static-auth-secret=${TURN_SECRET:-}
+      - --external-ip=${TURN_IP:-127.0.0.1}
+      - --min-port=49160
+      - --max-port=49200
+      - --user-quota=8
+      - --total-quota=60
+      - --no-cli
+      - --no-tls
+      - --no-dtls
+      - --no-multicast-peers
+      - --denied-peer-ip=0.0.0.0-0.255.255.255
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=100.64.0.0-100.127.255.255
+      - --denied-peer-ip=127.0.0.0-127.255.255.255
+      - --denied-peer-ip=169.254.0.0-169.254.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
+      - --denied-peer-ip=::1
+      - --denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+      - --denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+      - --log-file=stdout
     logging: *logging

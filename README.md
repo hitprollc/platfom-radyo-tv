@@ -15,7 +15,17 @@ Chif sa yo se yon estimasyon. Paj "Sante sèvè a" montre vrè itilizasyon an.
 - Yon non domèn, tankou `live.egzanp.com`, ki montre sou adrès IP sèvè a (yon anrejistreman DNS tip A). San li, tout bagay mache sof kamera ak mikwo nan navigatè a, paske yo mande HTTPS.
 - Bann pasant: chak moun k ap gade nan 720p pran anviwon 1,3 GB pa èdtan. Chak moun k ap koute nan 192 kbps pran anviwon 0,09 GB pa èdtan.
 
-## Enstale
+## Enstale depi GitHub
+
+Depo a prive, kidonk GitHub ap mande non itilizatè ou ak yon *token* (GitHub, Settings, Developer settings, Fine-grained tokens, ak dwa "Contents: Read" sou depo sa a).
+
+```
+git clone https://github.com/hitprollc/platfom-radyo-tv platfom && cd platfom && sudo bash install.sh live.egzanp.com
+```
+
+Pou mete ajou pita: `git pull && sudo bash install.sh`
+
+## Enstale depi yon fichye
 
 1. Voye fichye a sou sèvè a: `scp platfom.tar.gz root@IP_SÈVÈ_A:`
 2. Konekte: `ssh root@IP_SÈVÈ_A`
@@ -35,13 +45,15 @@ Si founisè a gen yon pare-feu pa l (AWS, Google Cloud, Oracle, Hetzner...), lou
 | 1935 TCP | OBS ak lòt ankodè (RTMP) |
 | 8100 rive 8119 TCP | DJ yo (BUTT, Mixxx) |
 | 9000 rive 9019 UDP | SRT |
+| 3478 TCP ak UDP, 49160 rive 49200 UDP | Envite a distans nan Estidyo videyo |
 
 ## Premye pa yo
 
 1. **TV:** kreye yon chèn, ale nan Fichye videyo, trennen videyo ou yo. Chèn nan kòmanse pou kont li.
-2. **Live:** paj Antre live bay sèvè a ak kle a pou OBS. Oswa itilize Estidyo videyo nan navigatè a.
+2. **Live:** paj Antre live bay sèvè a ak kle a pou OBS. Oswa itilize Estidyo videyo nan navigatè a. Bouton "Envite yon moun" bay yon lyen pou yon envite antre ak kamera li.
 3. **Radyo:** kreye yon estasyon, mete mizik nan Medya. AutoDJ a kòmanse pou kont li.
-4. **Non ak koulè:** Administrasyon, Reglaj platfòm nan.
+4. **Sou telefòn:** louvri panel la oswa sit la, epi chwazi "Add to Home Screen" nan navigatè a.
+5. **Non ak koulè:** Administrasyon, Reglaj platfòm nan.
 
 ## Jere l
 

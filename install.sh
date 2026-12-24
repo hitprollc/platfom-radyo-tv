@@ -34,12 +34,14 @@ if [ ! -f .env ]; then
 elif [ -n "${1:-}" ]; then
   sed -i "s/^SITE=.*/SITE=$1/" .env
 fi
+grep -q '^TURN_SECRET=' .env || printf 'TURN_SECRET=%s\n' "$(od -An -tx1 -N24 /dev/urandom | tr -d ' \n')" >> .env
+if grep -q '^TURN_IP=' .env; then sed -i "s/^TURN_IP=.*/TURN_IP=$ip/" .env; else echo "TURN_IP=$ip" >> .env; fi
 . ./.env
 
 mkdir -p data data-caddy; chown 1000:1000 data
 if command -v ufw >/dev/null && ufw status | grep -q 'Status: active'; then
   say "M ap louvri pò yo nan pare-feu a"
-  for p in 80/tcp 443 1935/tcp 8100:8119/tcp 9000:9019/udp; do ufw allow "$p" >/dev/null; done
+  for p in 80/tcp 443 1935/tcp 8100:8119/tcp 9000:9019/udp 3478 49160:49200/udp; do ufw allow "$p" >/dev/null; done
 fi
 
 say "M ap konstwi platfòm nan (kèk minit premye fwa a)"
