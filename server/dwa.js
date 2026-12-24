@@ -54,6 +54,6 @@ export function can(u, ch, want = true) {
 export const permsOn = (u, ch) => (u.admin ? KEYS : [...(u.access.get(+ch) || [])]);
 
 /** Ekri nan istorik la ki moun ki fè kisa. d: lis [kle, anvan, apre]. */
-export function record(cx, msg, ch, d) { insert('istwa', { t: now(), user_id: cx.user.id, who: cx.user.name, ip: cx.ip || '', via: cx.user.key ? 'API: ' + cx.user.key.name : '', channel_id: ch ? +ch : null, msg: String(msg).slice(0, 400), detail: d?.length ? JSON.stringify(d).slice(0, 6000) : '' }); }
+export function record(cx, msg, ch, d) { insert('istwa', { t: now(), user_id: cx.user.id, who: cx.user.name, ip: cx.ip || '', via: cx.user.key ? cx.user.key.via || 'API: ' + cx.user.key.name : '', channel_id: ch ? +ch : null, msg: String(msg).slice(0, 400), detail: d?.length ? JSON.stringify(d).slice(0, 6000) : '' }); }
 const HIDE = /^(key|pass|secret|priv_pass|url)/, short = (v) => { v = typeof v === 'object' && v ? JSON.stringify(v) : v; return typeof v === 'string' && v.length > 160 ? v.slice(0, 160) + '…' : v; };
 export const diff = (a, b) => Object.keys(b).filter((k) => String(a[k] ?? '') !== String(b[k] ?? '') && !(typeof b[k] === 'boolean' && !!a[k] === b[k])).map((k) => (HIDE.test(k) ? [k] : [k, short(a[k] ?? ''), short(b[k] ?? '')]));

@@ -122,6 +122,17 @@ Administrasyon, **API jesyon**. Tout sa panel la ka fè, yon app oswa yon lòt p
 
 Sèvi ak HTTPS (yon non domèn): san li, kle a pase klè sou rezo a.
 
+## Mesaj ak alèt
+
+Administrasyon, **Mesaj ak alèt**. Paj la montre etap yo pou chak kanal.
+
+- **Telegram:** gratis, san non domèn. Kreye yon bòt kay @BotFather, mete kle a, epi eskane kòd QR la.
+- **WhatsApp:** API ofisyèl Meta. Li mande yon kont Business, yon nimewo ak HTTPS, epi Meta fè peye kèk mesaj. Apre 24 èdtan san yon mesaj, li mande yon modèl Meta apwouve.
+- **Discord, Slack, imèl (SMTP), SMS (Twilio):** alèt sèlman.
+- **Kòmand sou Telegram ak WhatsApp:** `estati`, `relanse tanbou-tv`, `kanpe tanbou-tv`, `sote tanbou-fm`, `bann tanbou-tv tèks la`, `seve`, `kopi`, `silans 2`, `èd`. Yo mache an fransè, angle ak panyòl tou.
+- **Sekirite:** chak telefòn konekte ak yon kont, epi li gen dwa kont sa a sèlman. Yon gwoup resevwa alèt men li pa bay kòmand. Tout kòmand ekri nan istorik ekip la.
+- **Lè pou pa deranje:** yon chèn ki tonbe, yon disk plen, yon silans oswa yon kopi ki echwe pase kanmèm.
+
 ## Jere l
 
 Lanse kòmand sa yo nan dosye `platfom` la.

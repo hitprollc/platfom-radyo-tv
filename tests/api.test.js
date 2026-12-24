@@ -9,7 +9,7 @@ import { execFile } from 'node:child_process';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'api-')); Object.assign(process.env, { DATA_DIR: tmp, RUN_DIR: path.join(tmp, 'run'), LOG: 'off', ALLOW_PRIVATE_HOOKS: '1' }); fs.mkdirSync(path.join(tmp, 'run'), { recursive: true });
 const db = await import('../server/db.js'), ch = await import('../server/channels.js'), http = await import('../server/http.js'), { DICT } = await import('../server/lang.js'), { hash, sha } = await import('../server/crypt.js'), hooks = await import('../server/hooks.js');
-for (const m of ['api', 'ekip', 'mak', 'banye', 'klip', 'vwa', 'siyal', 'soutit', 'deyo', 'vodlwen', 'envite', 'public', 'koule', 'v1']) await import(`../server/${m}.js`);
+for (const m of ['api', 'ekip', 'mak', 'banye', 'klip', 'vwa', 'siyal', 'soutit', 'deyo', 'vodlwen', 'envite', 'public', 'koule', 'v1', 'mesaj']) await import(`../server/${m}.js`);
 const { V1, SKIP, text } = await import('../server/v1.js'), koule = await import('../server/koule.js');
 await new Promise((ok) => http.server.listen(0, '127.0.0.1', ok)); const B = `http://127.0.0.1:${http.server.address().port}`;
 test.after(() => { http.server.close(); http.server.closeAllConnections(); fs.rmSync(tmp, { recursive: true, force: true }); setTimeout(() => process.exit(), 200).unref(); });

@@ -1,0 +1,88 @@
+// Mesaj ak bòt: alèt, kòmand, dwa, kòd koneksyon, fil la ak siyati Meta. Telegram, WhatsApp, SMS ak imèl se ti sèvè lokal ki imite vrè yo.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import nodeHttp from 'node:http';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mesaj-')); fs.mkdirSync(path.join(tmp, 'run'), { recursive: true });
+const got = [], waitTg = [], F = { tg: 0, wa: 0 }; let upd = [], uid0 = 1;
+const sim = nodeHttp.createServer(async (q, r) => {
+  const P = []; for await (const x of q) P.push(x); const raw = Buffer.concat(P).toString(), j = q.headers['content-type']?.includes('json') ? JSON.parse(raw || '{}') : Object.fromEntries(new URLSearchParams(raw)), out = (s, b) => { r.writeHead(s, { 'content-type': 'application/json' }); r.end(JSON.stringify(b)); };
+  const t = /^\/tg\/bot([^/]+)\/(\w+)/.exec(q.url); if (t) {
+    if (!t[1].startsWith('111:')) return out(401, { ok: false, description: 'Unauthorized' }); if (t[2] === 'getMe') return out(200, { ok: true, result: { username: 'tanbou_bot' } });
+    if (t[2] === 'getUpdates') { const send = () => { const L = upd.filter((u) => u.update_id >= (j.offset || 0)); upd = []; out(200, { ok: true, result: L }); }; if (upd.length) return send(); const k = setTimeout(send, 1500); waitTg.push(() => { clearTimeout(k); send(); }); return; }
+    if (t[2] === 'sendMessage') { if (F.tg) { const [s, b] = F.tg; F.tg = 0; return out(s, b); } got.push({ k: 'tg', to: j.chat_id, t: j.text, b: j.reply_markup?.inline_keyboard.flat().map((x) => x.callback_data) || [] }); } return out(200, { ok: true, result: true });
+  }
+  if (q.url.startsWith('/wa/')) { if (q.method === 'GET') return out(q.headers.authorization === 'Bearer bon' ? 200 : 400, { verified_name: 'Tanbou', error: { message: 'Invalid OAuth access token' } }); got.push({ k: 'wa', to: j.to, type: j.type, t: j.text?.body || j.interactive?.body.text || j.template?.components[0].parameters[0].text, b: j.interactive?.action.buttons.map((x) => x.reply.id) || [] }); return out(200, { messages: [{ id: 'x' }] }); }
+  if (q.url.startsWith('/sms/')) { got.push({ k: 'sms', ...j, a: q.headers.authorization }); return out(201, { sid: 'SM1' }); }
+  if (q.url === '/hook') { got.push({ k: 'hook', ...j }); r.writeHead(204); return r.end(); } out(404, {});
+});
+await new Promise((ok) => sim.listen(0, '127.0.0.1', ok)); const SIM = `http://127.0.0.1:${sim.address().port}`;
+const smtp = net.createServer((s) => { let data = false, buf = ''; s.write('220 tès\r\n'); s.on('error', () => {}); s.on('data', (x) => { buf += x; for (;;) { if (data) { const i = buf.indexOf('\r\n.\r\n'); if (i < 0) return; got.push({ k: 'imèl', t: buf.slice(0, i) }); buf = buf.slice(i + 5); data = false; s.write('250 ok\r\n'); continue; } const i = buf.indexOf('\r\n'); if (i < 0) return; const l = buf.slice(0, i); buf = buf.slice(i + 2); if (/^EHLO/.test(l)) s.write('250-tès\r\n250 AUTH PLAIN\r\n'); else if (/^AUTH/.test(l)) s.write(Buffer.from(l.split(' ')[2], 'base64').toString() === '\0moun\0bon' ? '235 ok\r\n' : '535 non\r\n'); else if (l === 'DATA') { data = true; s.write('354 ale\r\n'); } else if (l === 'QUIT') s.end('221 bye\r\n'); else s.write('250 ok\r\n'); } }); });
+await new Promise((ok) => smtp.listen(0, '127.0.0.1', ok));
+Object.assign(process.env, { DATA_DIR: tmp, RUN_DIR: path.join(tmp, 'run'), LOG: 'off', ALLOW_PRIVATE_HOOKS: '1', TG_API: SIM + '/tg', WA_API: SIM + '/wa', SMS_API: SIM + '/sms', SMTP_PLAIN: '1', BOTS: 'off' });
+const db = await import('../server/db.js'), ch = await import('../server/channels.js'), http = await import('../server/http.js'), { DICT } = await import('../server/lang.js'), { hash } = await import('../server/crypt.js'), hooks = await import('../server/hooks.js');
+for (const m of ['api', 'ekip', 'mak', 'banye', 'klip', 'vwa', 'siyal', 'soutit', 'deyo', 'vodlwen', 'envite', 'public', 'koule', 'v1']) await import(`../server/${m}.js`); const ms = await import('../server/mesaj.js');
+await new Promise((ok) => http.server.listen(0, '127.0.0.1', ok)); const B = `http://127.0.0.1:${http.server.address().port}`;
+test.after(() => { db.run('DELETE FROM bots'); ms.sync(); http.server.close(); http.server.closeAllConnections(); sim.close(); sim.closeAllConnections(); smtp.close(); setTimeout(() => { fs.rmSync(tmp, { recursive: true, force: true }); process.exit(); }, 200).unref(); });
+
+const tv = ch.createChannel({ type: 'tv', name: 'Kilti' }), rd = ch.createChannel({ type: 'rd', name: 'Rasin' }), T = tv.id ?? tv, R = rd.id ?? rd, P = await hash('yonlongmodpas');
+const admin = db.insert('users', { email: 'a@x.co', name: 'Admin', pass: P, role: 'admin', created: 1 }), dj = db.insert('users', { email: 'd@x.co', name: 'Dj', pass: P, role: 'user', created: 1 }); db.insert('access', { user_id: dj, channel_id: R, role: 'viewer' });
+let ck = ''; const A = async (m, u, b) => { const r = await fetch(B + '/api' + u, { method: m, headers: { 'x-req': '1', cookie: ck, 'content-type': 'application/json' }, body: b && JSON.stringify(b) }); if (r.headers.get('set-cookie')) ck = r.headers.get('set-cookie').split(';')[0]; return { s: r.status, b: await r.json().catch(() => null) }; }; await A('POST', '/login', { email: 'a@x.co', pass: 'yonlongmodpas' });
+const until = async (f, w = '') => { for (let i = 0; i < 250; i++) { const x = f(); if (x) return x; await new Promise((ok) => setTimeout(ok, 20)); } assert.fail('pa rive ' + w + JSON.stringify(got.slice(-3))); }, last = (k) => got.filter((g) => g.k === k).at(-1);
+const tgSay = (id, text, o = {}) => { upd.push({ update_id: uid0++, message: { text, date: db.now(), chat: { id, type: 'private', ...o.chat }, from: { first_name: 'Ti', last_name: 'Jan' }, ...o.m } }); waitTg.splice(0).forEach((f) => f()); }, tgTap = (id, data) => { upd.push({ update_id: uid0++, callback_query: { id: 'q', data, from: { first_name: 'Ti' }, message: { date: 1, chat: { id, type: 'private' } } } }); waitTg.splice(0).forEach((f) => f()); };
+const ask = async (id, text, tap, o) => { const n = got.length; (tap ? tgTap : tgSay)(id, text, o); await until(() => got.length > n, text); return got.at(-1); };
+
+let bot;
+test('chak repons gen tradiksyon nan 3 lang yo', () => {
+  const s = fs.readFileSync(new URL('../server/mesaj.js', import.meta.url), 'utf8'), K = new Set(), Q = `'(?:[^'\\\\]|\\\\.)*'`; for (const m of s.matchAll(new RegExp(`T\\((?:l|d\\.lang), (?:\\w+ \\? )?(${Q})(?: : (${Q}))?`, 'g'))) for (const x of [m[1], m[2]]) if (x) K.add(x.slice(1, -1)); for (const m of s.matchAll(/T\(l, \{([^}]*(?:\{0\}[^}]*)*)\}\[/g)) for (const x of m[1].matchAll(/: '([^']*)'/g)) K.add(x[1]);
+  assert.ok(K.size > 40); for (const k of K) for (const l of ['fr', 'en', 'es']) assert.ok(Object.hasOwn(DICT[l], 'server/' + k) || Object.hasOwn(DICT[l], k), `${l}: ${k}`);
+});
+test('telegram: kle verifye, kache, epi yon kòd konekte moun nan yon sèl fwa', async () => {
+  assert.equal((await A('POST', '/mesaj/bots', { kind: 'telegram', name: 'B', cfg: { token: '222:' + 'a'.repeat(30) } })).s, 400); const r = await A('POST', '/mesaj/bots', { kind: 'telegram', name: 'Bòt', cfg: { token: '111:' + 'a'.repeat(30) } }); assert.equal(r.s, 200, JSON.stringify(r.b)); bot = r.b.id;
+  const g = (await A('GET', '/mesaj')).b; assert.equal(g.bots[0].cfg.token, '••••'); assert.ok(!JSON.stringify(g).includes('aaaa'));
+  const n = got.length; tgSay(500, 'estati'); tgSay(500, '/start ABCDEFGH23'); await new Promise((ok) => setTimeout(ok, 200)); assert.equal(got.length, n, 'yon moun nou pa konnen pa jwenn repons');
+  const l = (await A('POST', '/mesaj/lyen/' + bot, {})).b; assert.match(l.url, /^https:\/\/t\.me\/tanbou_bot\?start=[A-Z2-9]{10}$/); assert.match(l.qr, /^data:image\/svg/); assert.match((await ask(500, '/start ' + l.code)).t, /Ou konekte/);
+  const m = got.length; tgSay(501, '/start ' + l.code); await new Promise((ok) => setTimeout(ok, 200)); assert.equal(got.length, m, 'kòd la deja sèvi'); assert.equal((await A('GET', '/mesaj')).b.dests[0].cmd, true);
+});
+test('kòmand: estati, konfimasyon anvan kanpe, chèn ki pa la, istorik', async () => {
+  assert.match((await ask(500, 'estati')).t, /Kilti[\s\S]*Rasin/); assert.match((await ask(500, 'blabla')).t, /pa konprann/); assert.match((await ask(500, 'èd')).t, /kilti/); let r = await ask(500, 'sote'); assert.deepEqual(r.b, [`sote:${T}`, `sote:${R}`].sort((a, b) => r.b.indexOf(a) - r.b.indexOf(b)));
+  r = await ask(500, 'kanpe Kilti'); assert.match(r.t, /tout bon/); assert.equal(ch.channel(T).enabled, tv.enabled ?? ch.channel(T).enabled); assert.match((await ask(500, 'estati')).t, /Kilti/); assert.match((await ask(500, 'wi')).t, /pa konprann/, 'yon wi ki an reta pa kanpe anyen');
+  r = await ask(500, 'Kanpe kilti'); r = await ask(500, r.b[0], 1); assert.match(r.t, /Kilti kanpe/); assert.ok(!ch.channel(T).enabled); assert.match((await ask(500, '/kopi@tanbou_bot')).t, /fèt/); assert.match((await ask(500, 'bann kilti Bonswa Ayiti')).t, /chanje/); assert.equal(ch.channel(T).cfg.ticker, 'Bonswa Ayiti');
+  const H = db.all('SELECT * FROM istwa ORDER BY id DESC LIMIT 6'); assert.ok(H.some((h) => h.via === 'Telegram: Ti Jan' && h.who === 'Admin')); assert.match((await ask(500, 'silans 2')).t, /2 èdtan/); assert.ok(db.get('SELECT mute FROM dests').mute > db.now() + 7000); await ask(500, 'silans 0');
+});
+test('kòmand swiv dwa kont lan, epi yon kont ki bloke pèdi tout', async () => {
+  const l = (await A('POST', '/mesaj/lyen/' + bot, { user: dj })).b; await ask(600, '/start ' + l.code); const s = (await ask(600, 'estati')).t; assert.match(s, /Rasin/); assert.doesNotMatch(s, /Kilti/); assert.match((await ask(600, 'relanse rasin')).t, /⚠️/); assert.match((await ask(600, `off:${T}:wi`, 1)).t, /pa jwenn/); assert.match((await ask(600, 'kopi')).t, /⚠️/);
+  const n = got.length; hooks.fire(T, 'live', { on: true, dj: 'X1' }); await until(() => got.some((g) => g.to === '500' && /X1/.test(g.t))); await new Promise((ok) => setTimeout(ok, 100)); assert.ok(!got.slice(n).some((g) => g.to === '600'), 'pa gen alèt sou yon chèn li pa wè');
+  db.update('users', dj, { enabled: 0 }); assert.match((await ask(600, 'estati')).t, /pa gen dwa/); db.run('DELETE FROM dests WHERE addr=?', '600');
+});
+test('yon ansyen mesaj pa fè anyen, epi yon gwoup pa bay kòmand', async () => {
+  const n = got.length; tgSay(500, 'estati', { m: { date: db.now() - 3600 } }); await new Promise((ok) => setTimeout(ok, 200)); assert.equal(got.length, n);
+  const l = (await A('POST', '/mesaj/lyen/' + bot, {})).b; await ask(-900, '/start@tanbou_bot ' + l.code, 0, { chat: { type: 'group', title: 'Ekip' } }); const d = (await A('GET', '/mesaj')).b.dests.find((x) => x.addr === '-900'); assert.equal(d.cmd, false); assert.equal((await A('PATCH', '/mesaj/dests/' + d.id, { cmd: true })).s, 400); db.run('DELETE FROM dests WHERE addr=?', '-900');
+});
+test('alèt: evènman chwazi yo sèlman, pa repete, lè pou pa deranje, lang', async () => {
+  const d = db.get('SELECT * FROM dests WHERE addr=?', '500'), n = () => got.filter((g) => g.k === 'tg').length; let a = n(); hooks.fire(T, 'song', { title: 'S' }); hooks.fire(T, 'channel', { on: false, why: 'crash', name: 'x' }); hooks.fire(T, 'channel', { on: false, why: 'crash', name: 'x' }); await until(() => n() > a); await new Promise((ok) => setTimeout(ok, 1300)); assert.equal(n(), a + 1); assert.match(last('tg').t, /Kilti tonbe/); assert.deepEqual(last('tg').b, ['re:' + T, 'jou:' + T]);
+  assert.equal((await A('PATCH', '/mesaj/dests/' + d.id, { q_from: (ch.local().min + 1439) % 1440, q_to: (ch.local().min + 5) % 1440, lang: 'en' })).s, 200); a = n(); hooks.fire(T, 'live', { on: true, dj: 'Lannwit' }); hooks.fire(null, 'disk', { used: 93 }); await until(() => n() > a); await new Promise((ok) => setTimeout(ok, 1300)); assert.equal(n(), a + 1); assert.match(last('tg').t, /disk is 93% full/); await A('PATCH', '/mesaj/dests/' + d.id, { q_from: 0, q_to: 0, lang: 'ht' });
+});
+test('fil la: li eseye ankò sou 429, li bay legen sou 400, epi yon moun ki bloke bòt la etenn', async () => {
+  F.tg = [429, { ok: false, description: 'Too Many Requests', parameters: { retry_after: 40 } }]; assert.equal((await A('POST', '/mesaj/voye', { text: 'Reyinyon' })).b.sent, 1); const q = await until(() => db.get('SELECT * FROM outq WHERE tries=1')); assert.ok(q.next >= db.now() + 38); await ms.flush(db.now() + 60); assert.match(last('tg').t, /Admin: Reyinyon/); assert.equal(db.all('SELECT * FROM outq').length, 0);
+  F.tg = [400, { ok: false, description: 'Bad Request' }]; await A('POST', '/mesaj/voye', { text: 'x' }); await until(() => /Bad Request/.test(db.get('SELECT err FROM dests').err) && !db.get('SELECT 1 x FROM outq')); F.tg = [403, { ok: false, description: 'Forbidden: bot was blocked by the user' }]; assert.equal((await A('POST', `/mesaj/dests/${db.get('SELECT id FROM dests').id}/test`)).s, 502); assert.equal(db.get('SELECT enabled FROM dests').enabled, 0);
+});
+test('whatsapp: siyati Meta, fenèt 24 èdtan ak modèl', async () => {
+  const cfg = { number: '+509 3700 0000', phone_id: '123', token: 'bon', app_secret: 'sek' }; assert.equal((await A('POST', '/mesaj/bots', { kind: 'whatsapp', cfg: { ...cfg, token: 'move' } })).s, 400); const id = (await A('POST', '/mesaj/bots', { kind: 'whatsapp', name: 'WA', cfg })).b.id, W = `${B}/api/pub/whatsapp/${id}`, v = (await A('GET', '/mesaj')).b.bots.find((b) => b.id === id).info.verify;
+  assert.equal(await (await fetch(`${W}?hub.mode=subscribe&hub.verify_token=${v}&hub.challenge=4242`)).text(), '4242'); assert.equal((await fetch(`${W}?hub.mode=subscribe&hub.verify_token=non&hub.challenge=1`)).status, 403);
+  const post = async (m, sec = 'sek') => { const raw = JSON.stringify({ entry: [{ changes: [{ value: { metadata: { phone_number_id: '123' }, contacts: [{ wa_id: '50911', profile: { name: 'Mari' } }], messages: [{ from: '50911', timestamp: String(db.now()), ...m }] } }] }] }); return (await fetch(W, { method: 'POST', body: raw, headers: { 'x-hub-signature-256': 'sha256=' + crypto.createHmac('sha256', sec).update(raw).digest('hex') } })).status; };
+  const l = (await A('POST', '/mesaj/lyen/' + id, {})).b; assert.equal(l.url, `https://wa.me/50937000000?text=${l.code}`); assert.equal(await post({ id: 'a', text: { body: l.code } }, 'fo'), 403); assert.equal(await post({ id: 'a', text: { body: l.code } }), 200); await until(() => /Ou konekte/.test(last('wa')?.t || '')); assert.equal(last('wa').type, 'interactive');
+  await post({ id: 'b', interactive: { button_reply: { id: 'estati' } } }); await until(() => /Rasin/.test(last('wa').t)); const n = got.length; await post({ id: 'b', text: { body: 'estati' } }); await new Promise((ok) => setTimeout(ok, 100)); assert.equal(got.length, n, 'Meta ka voye menm mesaj la 2 fwa');
+  const d = db.get('SELECT * FROM dests WHERE bot_id=?', id); db.update('dests', d.id, { last_in: db.now() - 90000 }); const t = await A('POST', `/mesaj/dests/${d.id}/test`); assert.equal(t.s, 502); assert.match(t.b.error, /24 èdtan/); assert.equal((await A('PATCH', '/mesaj/bots/' + id, { cfg: { template: 'alet', token: '••••' } })).s, 200); assert.equal((await A('POST', `/mesaj/dests/${d.id}/test`)).s, 200); assert.equal(last('wa').type, 'template');
+});
+test('discord, slack, SMS ak imèl', async () => {
+  for (const kind of ['discord', 'slack']) assert.equal((await A('POST', '/mesaj/bots', { kind, cfg: { url: SIM + '/hook' } })).s, 200); hooks.fire(null, 'backup', { on: false, error: 'disk <plen>' }); await until(() => got.filter((g) => g.k === 'hook').length === 2); assert.ok(got.some((g) => /disk <plen>/.test(g.content || '')) && got.some((g) => /disk &lt;plen&gt;/.test(g.text || '')));
+  const s = (await A('POST', '/mesaj/bots', { kind: 'sms', cfg: { sid: 'AC1', token: 't', from: '+1555' } })).b.id; assert.equal((await A('POST', '/mesaj/dests', { bot: s, name: 'x', addr: '37000000' })).s, 400); const sd = (await A('POST', '/mesaj/dests', { bot: s, name: 'x', addr: '+509 3700-0000' })).b.id; assert.equal((await A('POST', `/mesaj/dests/${sd}/test`)).s, 200); assert.deepEqual([last('sms').To, last('sms').From, last('sms').a], ['+50937000000', '+1555', 'Basic ' + Buffer.from('AC1:t').toString('base64')]);
+  const cfg = { host: '127.0.0.1', port: String(smtp.address().port), user: 'moun', pass: 'move', from: 'alet@x.co' }; assert.match((await A('POST', '/mesaj/bots', { kind: 'email', cfg })).b.error, /modpas/); const e = (await A('POST', '/mesaj/bots', { kind: 'email', cfg: { ...cfg, pass: 'bon' } })).b.id, ed = (await A('POST', '/mesaj/dests', { bot: e, name: 'Biwo', addr: 'biwo@x.co', lang: 'fr' })).b.id; assert.equal((await A('POST', `/mesaj/dests/${ed}/test`)).s, 200); assert.match(last('imèl').t, /To: biwo@x\.co/); assert.equal((await A('POST', '/mesaj/dests', { bot: e, name: 'z', addr: 'a@b.co\r\nBcc: z@z.co' })).s, 400);
+});
+test('yon kle API pa ka pran yon kòd koneksyon, epi kanal yo mande dwa danjere', async () => { const mk = async (o) => (await A('POST', '/apikeys', { name: 'k', perms: ['sistem'], ...o })).b.key, call = async (k, m, u, b) => (await fetch(B + '/api' + u, { method: m, headers: { authorization: 'Bearer ' + k, 'content-type': 'application/json' }, body: b && JSON.stringify(b) })).status, k = await mk({ danger: true }), z = await mk({}); assert.equal(await call(k, 'POST', '/mesaj/lyen/' + bot, {}), 403); assert.equal(await call(z, 'DELETE', '/v1/messaging/bots/' + bot), 403); assert.equal(await call(z, 'GET', '/v1/messaging'), 200); assert.equal(await call(k, 'DELETE', '/v1/messaging/bots/' + bot), 200); assert.equal(admin > 0, true); });

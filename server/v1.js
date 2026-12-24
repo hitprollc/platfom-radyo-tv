@@ -153,6 +153,17 @@ const CAT = [
     ['GET', '/audit', 'Ki moun ki fè kisa. q=mo, user=ID, ch=ID', , '/api/istwa'],
     ['GET', '/audit.csv', 'Istorik la an CSV', '→', '/api/istwa.csv'],
   ]],
+  ['Mesaj', [
+    ['GET', '/messaging', 'Kanal mesaj yo ak moun ki resevwa alèt yo', , '/api/mesaj'],
+    ['POST', '/messaging/send', 'Voye yon mesaj bay tout moun, oswa yon sèl. to: nimewo moun nan', { text: 'Nou relanse chèn nan', to: null }, '/api/mesaj/voye'],
+    ['POST', '/messaging/bots', 'Ajoute yon kanal: telegram, whatsapp, discord, slack, email oswa sms', { kind: 'telegram', name: 'Bòt mwen', cfg: { token: '123456:ABC' } }, '/api/mesaj/bots'],
+    ['PATCH', '/messaging/bots/:id', 'Modifye yon kanal', { enabled: false }, '/api/mesaj/bots/:id'],
+    ['DELETE', '/messaging/bots/:id', 'Efase yon kanal', , '/api/mesaj/bots/:id'],
+    ['POST', '/messaging/dests', 'Ajoute yon adrès ki resevwa alèt yo', { bot: 1, name: 'Biwo', addr: 'biwo@egzanp.com', events: ['channel', 'disk'], chs: [], lang: 'ht' }, '/api/mesaj/dests'],
+    ['PATCH', '/messaging/dests/:id', 'Chanje sa yon moun resevwa', { events: ['channel', 'backup'] }, '/api/mesaj/dests/:id'],
+    ['DELETE', '/messaging/dests/:id', 'Retire yon moun', , '/api/mesaj/dests/:id'],
+    ['POST', '/messaging/dests/:id/test', 'Voye yon mesaj tès', , '/api/mesaj/dests/:id/test'],
+  ]],
   ['Sèvè a', [
     ['GET', '/system', 'Pwosesè, memwa, disk, rezo ak sèvis yo'],
     ['POST', '/system/restart', 'Relanse yon sèvis', { id: 'nginx' }],
@@ -177,7 +188,7 @@ const CAT = [
   ]],
 ];
 /** Wout ki pa nan API a: paj piblik yo, kont moun nan menm, ak ti detay panel la sèlman bezwen. */
-export const SKIP = [/^\w+ \/api\/pub\//, /^\w+ \/api\/me\b/, /^\w+ \/api\/(apikeys|setup|login|logout|invite)\b/, /^GET \/api\/ch\/:ch\/(banners\/:id\/image|captions\/:id\/video)$/, /mak\/(tounen|imaj)/, /^DELETE \/api\/deyo$/, /^GET \/api\/deyo\/vod$/, /^GET \/api\/kle/];
+export const SKIP = [/^\w+ \/api\/pub\//, /^\w+ \/api\/me\b/, /^\w+ \/api\/(apikeys|setup|login|logout|invite)\b/, /^GET \/api\/ch\/:ch\/(banners\/:id\/image|captions\/:id\/video)$/, /mak\/(tounen|imaj)/, /^DELETE \/api\/deyo$/, /^GET \/api\/deyo\/vod$/, /^GET \/api\/kle/, /\/api\/mesaj\/lyen/];
 
 const inner = (p) => (p === C ? '/api/ch/:ch' : p.startsWith(C + '/') ? '/api/ch/:ch' + p.slice(C.length) : '/api' + p);
 const reOf = (p) => new RegExp('^/api/v1' + (p === '/' ? '/?' : p.replace(/\./g, '\\.').replace(/:(\w+)/g, '(?<$1>[^/]+)')) + '$');
@@ -196,15 +207,19 @@ route('GET /api/v1-enfo', { me: 1 }, (cx) => { const u = cx.user, k = u.key && g
 
 /** Yon repons ki rete nan memwa, pou chak aksyon nan yon lo. */
 const mem = () => ({ headersSent: false, h: {}, setHeader() {}, getHeader() {}, removeHeader() {}, writeHead(s) { this.headersSent = true; this.s = s; return this; }, end(b) { this.b = b; this.writableEnded = true; }, once() {}, on() {} });
+/** Fè yon sèl aksyon nan non yon moun. Bòt mesaj yo sèvi avè l tou. cx: { user, ip, req } */
+export async function op(cx, o) {
+  try {
+    const m = String(o?.method || 'GET').toUpperCase(), url = new URL('http://x/api/v1' + (String(o?.path || '').startsWith('/') ? '' : '/') + String(o?.path || '')), hit = ext.v1(m, url.pathname);
+    if (!hit) throw new Err(404, 'Pa jwenn'); if (hit.e.up || hit.e.down || ['/batch', '/events'].includes(hit.e.p)) throw new Err(400, 'Aksyon sa a pa ka antre nan yon lo');
+    const res = mem(), req = { method: m, headers: cx.req.headers, socket: cx.req.socket }, sub = { req, res, url, q: url.searchParams, p: hit.p, ip: cx.ip, user: cx.user, body: o.body && typeof o.body === 'object' ? o.body : {} };
+    gate(cx.user, sub.p.ch, hit.r.opts); return { status: 200, data: (await perform(hit.r, sub)) ?? { ok: true } };
+  } catch (e) { if (!e.status) console.error(e); return { status: e.status || 500, ...fail(e, cx.req) }; }
+}
 route('POST /api/v1-lo', { me: 1, n: 0 }, async (cx) => {
   const ops = cx.body.ops; if (!Array.isArray(ops) || !ops.length || ops.length > 100) throw new Err(400, 'Mete ant 1 ak 100 aksyon'); const out = []; let bad = 0;
   for (const o of ops) {
-    let r; try {
-      const m = String(o?.method || 'GET').toUpperCase(), url = new URL('http://x/api/v1' + (String(o?.path || '').startsWith('/') ? '' : '/') + String(o?.path || '')), hit = ext.v1(m, url.pathname);
-      if (!hit) throw new Err(404, 'Pa jwenn'); if (hit.e.up || hit.e.down || ['/batch', '/events'].includes(hit.e.p)) throw new Err(400, 'Aksyon sa a pa ka antre nan yon lo');
-      const res = mem(), req = { method: m, headers: cx.req.headers, socket: cx.req.socket }, sub = { req, res, url, q: url.searchParams, p: hit.p, ip: cx.ip, user: cx.user, body: o.body && typeof o.body === 'object' ? o.body : {} };
-      gate(cx.user, sub.p.ch, hit.r.opts); r = { status: 200, data: (await perform(hit.r, sub)) ?? { ok: true } };
-    } catch (e) { if (!e.status) console.error(e); bad++; r = { status: e.status || 500, ...fail(e, cx.req) }; }
+    const r = await op(cx, o); if (r.status >= 400) bad++;
     out.push(r); if (bad && cx.body.stop_on_error) break;
   }
   return { ok: !bad, done: out.length - bad, failed: bad, skipped: ops.length - out.length, results: out };
