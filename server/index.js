@@ -4,7 +4,7 @@ import path from 'node:path';
 import { WebSocketServer } from 'ws';
 import { API_PORT, PORT, ROOT, RUN } from './config.js';
 import { get, setting, secret, log } from './db.js';
-import { channel } from './channels.js';
+import { channel, channels } from './channels.js';
 import { server, route, can, userOf, Err, send } from './http.js';
 import { startInfra } from './infra.js';
 import * as tv from './tv.js';
@@ -13,6 +13,7 @@ import * as media from './media.js';
 import './banye.js';
 import './klip.js';
 import './vwa.js';
+import { welcome } from './siyal.js';
 import * as deyo from './deyo.js';
 import * as soutit from './soutit.js';
 import * as procs from './proc.js';
@@ -57,7 +58,7 @@ process.on('SIGTERM', () => shutdown(0)); process.on('SIGINT', () => shutdown(0)
 process.on('unhandledRejection', (e) => { console.error(e); log('ERÈ', 'sistèm', e?.message || e); });
 
 server.listen(API_PORT, '127.0.0.1', async () => {
-  startInfra(); media.resume(); soutit.resume(); deyo.resume(); await tv.startAll(); rd.startAll();
+  startInfra(); media.resume(); soutit.resume(); deyo.resume(); await tv.startAll(); rd.startAll(); for (const c of channels('rd')) if (c.cfg.intro_id) welcome(c.id).catch(() => {});
   setInterval(() => tv.tickHard((id) => rd.skip(id).catch(() => {})), 2000);
   log('ENFO', 'sistèm', `Platfòm nan limen sou pò ${PORT}`);
   if (setting('setup_code')) console.log(`\n  ══════════════════════════════════════\n   KÒD ENSTALASYON: ${setting('setup_code')}\n  ══════════════════════════════════════\n`);

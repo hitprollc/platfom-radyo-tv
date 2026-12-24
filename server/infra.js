@@ -29,7 +29,7 @@ http {
     location ~ ^/retou/\\d+/[\\w.-]+\\.ts$ { root ${DATA}; add_header Access-Control-Allow-Origin *; add_header Cache-Control "public, max-age=60"; }
     location ^~ /static/ { alias ${ROOT}/web/; add_header Cache-Control "public, max-age=300"; }
     location ^~ /_media/ { internal; alias ${MEDIA}/; }
-    location ~ ^/listen/([a-z0-9-]+)/([A-Za-z0-9._-]+)$ { proxy_pass http://127.0.0.1:${ICE_PORT}/$1/$2?ip=$remote_addr; proxy_buffering off; proxy_read_timeout 1h; proxy_set_header Connection ''; proxy_set_header Referer $http_referer; add_header Access-Control-Allow-Origin * always; add_header Cache-Control "no-store" always; add_header X-Accel-Buffering no; }
+    location ~ ^/listen/([a-z0-9-]+)/([A-Za-z0-9._-]+)$ { proxy_pass http://127.0.0.1:${ICE_PORT}/$1/$2?ip=$remote_addr&t=$arg_t; proxy_buffering off; proxy_read_timeout 1h; proxy_set_header Connection ''; proxy_set_header Referer $http_referer; add_header Access-Control-Allow-Origin * always; add_header Cache-Control "no-store" always; add_header X-Accel-Buffering no; }
     location / { proxy_pass http://api; proxy_request_buffering off; proxy_read_timeout 1h; proxy_send_timeout 1h; }
   } }
 `;
@@ -48,14 +48,14 @@ rtmp { access_log off; server { listen ${RTMP_PORT}; chunk_size 4096; ping 20s; 
 function iceConf() {
   const base = `http://127.0.0.1:${API_PORT}/internal/${secret('internal')}/ice`;
   const mounts = channels('rd').flatMap((c) => outputs(c.id).filter((o) => o.enabled).map((o) => `
-  <mount type="normal"><mount-name>/${x(c.slug)}/${x(o.name)}</mount-name><max-listeners>${+c.cfg.maxview || 1000}</max-listeners><burst-size>${o.bitrate * 125 * 3}</burst-size><hidden>1</hidden>
+  <mount type="normal"><mount-name>/${x(c.slug)}/${x(o.name)}</mount-name><max-listeners>${+c.cfg.maxview || 1000}</max-listeners><burst-size>${o.bitrate * 125 * 3}</burst-size><hidden>1</hidden>${c.cfg.intro_files?.[o.name] ? `<intro>/${c.cfg.intro_files[o.name]}</intro>` : ''}
    <authentication type="url"><option name="listener_add" value="${base}/add"/><option name="listener_remove" value="${base}/remove"/><option name="auth_header" value="icecast-auth-user: 1"/></authentication></mount>`)).join('');
   return `<icecast><location>-</location><admin>admin@localhost</admin>
  <limits><clients>20000</clients><sources>200</sources><queue-size>1048576</queue-size><client-timeout>30</client-timeout><header-timeout>15</header-timeout><source-timeout>10</source-timeout><burst-on-connect>1</burst-on-connect><burst-size>65535</burst-size></limits>
  <authentication><source-password>${secret('ice_source')}</source-password><relay-password>${secret('ice_relay')}</relay-password><admin-user>admin</admin-user><admin-password>${secret('ice_admin')}</admin-password></authentication>
  <hostname>localhost</hostname><listen-socket><port>${ICE_PORT}</port><bind-address>127.0.0.1</bind-address></listen-socket>${mounts}
  <fileserve>0</fileserve>
- <paths><basedir>/usr/share/icecast2</basedir><logdir>${RUN}</logdir><webroot>/usr/share/icecast2/web</webroot><adminroot>/usr/share/icecast2/admin</adminroot></paths>
+ <paths><basedir>/usr/share/icecast2</basedir><logdir>${RUN}</logdir><webroot>${DATA}/intro</webroot><adminroot>/usr/share/icecast2/admin</adminroot></paths>
  <logging><accesslog>-</accesslog><errorlog>icecast.log</errorlog><loglevel>2</loglevel><logsize>5000</logsize></logging><security><chroot>0</chroot></security></icecast>`;
 }
 
@@ -72,6 +72,7 @@ export function startInfra() {
   new Proc('icecast', { title: 'Sèvè son', sub: 'Icecast', cmd: 'icecast2', args: ['-c', `${RUN}/icecast.xml`], opts }).start();
 }
 /** Icecast reli konfigirasyon li san l pa koupe moun k ap koute yo. */
+fs.mkdirSync(path.join(DATA, 'intro'), { recursive: true });
 export function reloadIcecast() { if (write('icecast.xml', iceConf())) proc('icecast')?.signal('SIGHUP'); }
 
 export async function iceAdmin(q) {

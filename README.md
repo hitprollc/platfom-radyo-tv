@@ -63,6 +63,10 @@ Si founisè a gen yon pare-feu pa l (AWS, Google Cloud, Oracle, Hetzner...), lou
 - **Klip (TV):** nan Videyo sou demann. Laj, kare oswa vètikal, depi yon videyo oswa depi dènye minit siyal la.
 - **Mesaj vwa koutè yo ak vòt (radyo):** nan Rapò. Mikwo a bezwen HTTPS, kidonk yon domèn.
 - **Vwa ant chante (radyo):** nan Difizyon an dirèk. Anrejistre, epi chwazi egzakteman ant ki chante li pase.
+- **Wou lè a (radyo):** nan Playlist. Li deside lòd chak èdtan, tankou 3 chante, 1 jingle, 1 piblisite.
+- **Siyal ak jingle sou chante (radyo):** nan Playlist. Siyal lè a, mesaj byenveni, alèt silans, ak son ki jwe sou chante a san koupe l. Pou resevwa alèt yo sou telefòn, mete yon adrès Telegram oswa Discord nan Webhook ak API.
+- **Radyo prive, player pou lòt sit, foto animatè yo (radyo):** nan Paj piblik ak Kont DJ. Lè ou limen modpas la, player ki sou lòt sit yo mande l tou.
+- **Pawòl chante (radyo):** nan Medya, bouton Pawòl. Li aksepte tèks senp ak LRC, epi li pran pawòl ki deja nan fichye a.
 - **Radyo sou YouTube ak Facebook:** nan Difizyon an dirèk. Videyo a itilize pwosesè a sèlman lè yon destinasyon limen.
 
 ## Soutit otomatik

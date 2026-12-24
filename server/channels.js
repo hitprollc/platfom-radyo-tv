@@ -13,6 +13,7 @@ export const DEFAULTS = {
   rd: () => ({
     xfade: 'entelijan', xdur: 4, autocue: true, noartist: 45, nosong: 120, norm: true, lufs: -14, comp: 'radyo', bass: 0, treble: 0,
     maxview: 1000, diskgb: 50, bwtb: 5, dj_on: true, rec: true, djsched: false, req_on: true, req_wait: 15, req_song: 60, req_ok: true, vwa_on: true, vwa_max: 45, vote_on: true, vote_dj: true,
+    sig_on: false, sig_bip: true, sig_live: false, over_pl: 0, over_every: 15, intro_id: 0, sil_on: true, sil_sec: 20, sil_skip: true, priv_on: false, priv_pass: '', pawol_on: true, djs_on: true,
     pubopen: true, autoplay: false, embed_sites: '', geo: 'none',
   }),
 };

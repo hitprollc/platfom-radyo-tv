@@ -63,6 +63,10 @@ def to_live(a, b) = add(normalize=false, [fade.in(duration=.5, b), fade.out(dura
 radio = fallback(id="antenn", track_sensitive=false, transitions=[to_live, to_live], [live_m, radio])`);
     if (g.rec) L.push(`output.file(id="rec", fallible=true, %mp3(bitrate=192), reopen_on_metadata=fun(_) -> false, on_close=fun(p) -> say("rec", {file=p}), ${q(path.join(RUN, `rec-${c.id}-`) + '%Y%m%d-%H%M%S.mp3')}, live)`);
   }
+  if (g.sil_on) L.push(`radio = blank.detect(id="alet", max_blank=${f(g.sil_sec)}, min_noise=.5, threshold=-50., track_sensitive=false, on_noise=fun() -> say("silans", {on=false}), fun() -> say("silans", {on=true}), radio)`);
+  // Jingle ak siyal lè a jwe sou mizik la, ki bese pandan tan sa a.
+  L.push(`over = request.queue(id="over")
+radio = smooth_add(duration=.4, p=.22, normal=radio, special=source.drop.metadata(amplify(override="liq_amplify", 1., over)))`);
   const k = (db) => f((10 ** (db / 20) - 1).toFixed(4));
   if (g.bass) L.push(`radio = add(normalize=false, [radio, amplify(${k(g.bass)}, filter.iir.butterworth.low(frequency=140., radio))])`);
   if (g.treble) L.push(`radio = add(normalize=false, [radio, amplify(${k(g.treble)}, filter.iir.butterworth.high(frequency=6000., radio))])`);
@@ -72,7 +76,7 @@ radio = fallback(id="antenn", track_sensitive=false, transitions=[to_live, to_li
   L.push(`radio = insert_metadata(radio)
 radio = source.on_metadata(radio, fun(m) -> say("onair", m))
 def ctl(r) =
-  if r.query["k"] != ${q(secret('internal'))} then () elsif r.query["do"] == "kick" then ${g.dj_on ? 'live.stop()' : '()'} else source.skip(auto) end
+  if r.query["k"] != ${q(secret('internal'))} then () elsif r.query["do"] == "kick" then ${g.dj_on ? 'live.stop()' : '()'} elsif r.query["do"] == "over" then ignore(over.push(request.create(r.query["u"]))) else source.skip(auto) end
   http.response(data="ok")
 end
 harbor.http.register.simple(port=${ctlPort(c)}, method="POST", "/ctl", ctl)`);
@@ -87,12 +91,12 @@ export function startRadio(id) {
   let p = proc(pid(id));
   if (!p) p = new Proc(pid(id), { title: 'AutoDJ ' + c.name, sub: 'Liquidsoap', cmd: 'liquidsoap', args: [file], channel: c.id, opts: { env: { ...process.env, TZ: 'UTC' } },
     onLine: (l) => { if (/:[12]\]|rror/.test(l) && !/Underrun|end.of/i.test(l)) log('AVÈTI', 'autodj', l.replace(/^\S+ \S+ /, ''), id); },
-    onExit: () => { const s = state(id); if (s.on) picker.endHistory(id, aud.countOf(id)); s.on = s.pending = null; s.live = null; } });
+    onExit: () => { const s = state(id); if (s.on) picker.endHistory(id, aud.countOf(id)); s.on = s.pending = null; s.live = null; s.silent = 0; } });
   if (c.enabled) p.start(); return p;
 }
 export const stopRadio = (id, forget) => proc(pid(id))?.stop(forget);
 export async function restartRadio(id) { await stopRadio(id); return startRadio(id); }
-const ctl = (id, cmd) => fetch(`http://127.0.0.1:${ctlPort(channel(id))}/ctl?do=${cmd}&k=${secret('internal')}`, { method: 'POST', signal: AbortSignal.timeout(4000) });
+export const ctl = (id, cmd, u) => fetch(`http://127.0.0.1:${ctlPort(channel(id))}/ctl?do=${cmd}&k=${secret('internal')}${u ? '&u=' + encodeURIComponent(u) : ''}`, { method: 'POST', signal: AbortSignal.timeout(4000) });
 export const skip = (id) => ctl(id, 'skip');
 export const kickDj = (id) => ctl(id, 'kick');
 export const startAll = () => { for (const c of channels('rd')) startRadio(c.id); };
@@ -145,13 +149,18 @@ export async function internal(id, what, body) {
   if (what === 'live') {
     if (body.on) {
       const d = get('SELECT * FROM djs WHERE channel_id=? AND username=? COLLATE NOCASE', id, body.dj || ''); if (d) update('djs', d.id, { last_live: now() });
-      const name = d?.name || s.studioBy || 'Estidyo'; s.live = { name, title: 'An dirèk', artist: name, started: now(), at: now() };
+      const name = d?.name || s.studioBy || 'Estidyo'; s.live = { name, dj: (d || get('SELECT id FROM djs WHERE channel_id=? AND name=? COLLATE NOCASE', id, name))?.id, title: 'An dirèk', artist: name, started: now(), at: now() };
       picker.startHistory(id, { title: 'An dirèk', artist: name, src: 'live', playlist: name }, aud.countOf(id)); log('ENFO', 'dj', `${name} pran antèn nan`, id); fire(id, 'live', { station: c.slug, on: true, dj: name });
     } else if (s.live) {
       log('ENFO', 'dj', `${s.live.name} kite antèn nan`, id); fire(id, 'live', { station: c.slug, on: false, dj: s.live.name });
       s.lastLive = s.live; s.live = null; if (s.on) { picker.startHistory(id, s.on, aud.countOf(id)); }
     }
     return [200];
+  }
+  if (what === 'silans') {
+    if (!body.on) { if (s.silent) { log('ENFO', 'silans', `Son an tounen apre ${now() - s.silent} s`, id); fire(id, 'silence', { station: c.slug, on: false }); } s.silent = 0; return [200]; }
+    s.silent = now() - c.cfg.sil_sec; log('ERÈ', 'silans', s.live ? `${s.live.name} sou antèn, men pa gen son` : s.on ? `Pa gen son nan ${s.on.title}` : 'Pa gen anyen k ap jwe', id); fire(id, 'silence', { station: c.slug, on: true, title: s.live?.title || s.on?.title || '' });
+    if (c.cfg.sil_skip && !s.live && s.on) skip(id).catch(() => {}); return [200];
   }
   if (what === 'rec') {
     const p = String(body.file || ''); if (path.dirname(p) !== RUN || !fs.existsSync(p)) return [200];
@@ -162,12 +171,17 @@ export async function internal(id, what, body) {
   return [404];
 }
 
+/** Radyo prive: kle a soti nan modpas la, kidonk chanje modpas la fèmen tout ansyen lyen yo. */
+export const privKey = (c) => crypto.createHmac('sha256', secret('prive')).update(c.id + ':' + c.cfg.priv_pass).digest('base64url').slice(0, 22);
+export const mayHear = (c, t) => { if (!c.cfg.priv_on) return true; const a = Buffer.from(privKey(c)), b = Buffer.from(String(t || '')); return a.length === b.length && crypto.timingSafeEqual(a, b); };
+
 /** Icecast mande nou pèmisyon pou chak moun ki vle koute. */
 const byClient = new Map();
 export function iceEvent(kind, b) {
   if (kind === 'add') {
     const [p, qs] = String(b.mount || '').split('?'), [, slug, name] = p.split('/'), c = channels('rd').find((x) => x.slug === slug); if (!c) return false; if (new URLSearchParams(qs).get('k') === secret('internal')) return true; // videyo radyo a, li pa yon koutè
     const ip = new URLSearchParams(qs).get('ip') || b.ip, o = outputs(c.id).find((x) => x.name === name);
+    if (!mayHear(c, new URLSearchParams(qs).get('t'))) return false;
     if (!allowed(c, ip) || aud.isBanned(c.id, ip) || aud.countOf(c.id) >= c.cfg.maxview) return false;
     const ses = aud.open(c, { ip, ua: b.agent, ref: b.referer, quality: name }); ses.kbps = o?.bitrate || 128; ses.ice = b.client; ses.mount = p; byClient.set(b.client, ses.sid); return true;
   }

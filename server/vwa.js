@@ -20,7 +20,7 @@ export async function toMp3(req, c, max, bytes = 12e6) {
   let d = 0; try { if (!r.code) d = (await probe(out)).duration; } catch { /* anba a */ } if (!(d > 1)) { fs.rmSync(out, { force: true }); throw new Err(400, 'Nou pa tande vwa nan anrejistreman an. Eseye ankò.'); } return { file: rel, duration: d };
 }
 const toMedia = (c, v, title, artist, folder, src) => insert('media', { channel_id: c.id, title, artist, folder, file: v.file, size: fs.statSync(path.join(MEDIA, v.file)).size, duration: v.duration, has_audio: 1, gain: -16, src, status: 'ok', created: now() });
-const CH = (cx) => { const c = channel(cx.p.ch); if (c?.type !== 'rd') throw new Err(404, 'Estasyon sa a pa egziste'); return c; }, PUB = (cx) => { const c = bySlug(cx.p.slug); if (c?.type !== 'rd' || !c.cfg.pubopen) throw new Err(404, 'Estasyon sa a pa egziste'); if (!allowed(c, cx.ip)) throw new Err(451, 'Estasyon sa a pa disponib nan zòn ou'); return c; };
+const CH = (cx) => { const c = channel(cx.p.ch); if (c?.type !== 'rd') throw new Err(404, 'Estasyon sa a pa egziste'); return c; }, PUB = (cx) => { const c = bySlug(cx.p.slug); if (c?.type !== 'rd' || !c.cfg.pubopen) throw new Err(404, 'Estasyon sa a pa egziste'); if (!rd.mayHear(c, cx.q.get('t'))) throw new Err(403, 'Radyo sa a prive'); if (!allowed(c, cx.ip)) throw new Err(451, 'Estasyon sa a pa disponib nan zòn ou'); return c; };
 
 // ───────────── Mesaj koutè yo ─────────────
 let conv = 0;

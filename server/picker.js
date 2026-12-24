@@ -67,9 +67,10 @@ export function decide(ch, t, avoid, sim) {
   const PL = all('SELECT * FROM playlists WHERE channel_id=? AND enabled=1', ch.id).filter((p) => !p.until || p.until >= local(t).date);
   const mk = (pl, src) => { const m = pickFrom(pl, ch.cfg, avoid, t); return m && { media: m, src, pl: pl.id }; };
   const mark = (pl, o) => { pl.state = JSON.stringify({ ...JSON.parse(pl.state), ...o }); update('playlists', pl.id, { state: pl.state }); };
+  const prog = activeProgram(ch.id, t), ck = !prog?.playlist_id && ch.type === 'rd' && clockAt(ch.id, t);
   for (const pl of PL) {
     const s = JSON.parse(pl.state);
-    if (pl.type === 'songs' && sim.since(pl.id) >= pl.every) { const r = mk(pl, 'jingle'); if (r) return r; }
+    if (pl.type === 'songs' && !ck && sim.since(pl.id) >= pl.every) { const r = mk(pl, 'jingle'); if (r) return r; }
     if (pl.type === 'minutes' && t - (s.at || 0) >= pl.every * 60) { mark(pl, { at: t }); const r = mk(pl, 'jingle'); if (r) return r; }
     if (pl.type === 'hourly') { const l = local(t), h = l.date + ' ' + Math.floor(l.min / 60); if (s.hour !== h && l.min % 60 < 15) { mark(pl, { hour: h }); const r = mk(pl, 'jingle'); if (r) return r; } }
   }
@@ -77,8 +78,23 @@ export function decide(ch, t, avoid, sim) {
     const q = get(`SELECT r.id rid, m.* FROM requests r JOIN media m ON m.id=r.media_id WHERE r.channel_id=? AND r.status='ok' AND ${ready} AND r.id NOT IN (SELECT req_id FROM queue WHERE req_id IS NOT NULL) ORDER BY r.id LIMIT 1`, ch.id);
     if (q && !avoid.slice(-1).some((m) => m.req)) return { media: q, src: 'request', req: q.rid };
   }
-  const prog = activeProgram(ch.id, t);
   if (prog?.playlist_id) { const pl = get('SELECT * FROM playlists WHERE id=?', prog.playlist_id); const r = pl && mk(pl, 'schedule'); if (r) return r; }
+  if (ck) { const r = turn(ch, ck, t, avoid, PL, mk); if (r) return r; }
+  return standard(ch, PL, mk);
+}
+
+/** Wou lè a ki aktif nan moman `t`. Yon wou ki gen lè pa li pase devan yon wou pou tout lè. */
+export function clockAt(chId, t) { const h = Math.floor(local(t).min / 60), L = all('SELECT * FROM clocks WHERE channel_id=? AND enabled=1 ORDER BY id', chId); return L.find((k) => k.hours && k.hours.split(',').includes(String(h))) || L.find((k) => !k.hours) || null; }
+/** Pwochen etap nan wou a. Chak nouvo lè rekòmanse nan premye etap la; yon etap vid sote. */
+function turn(ch, k, t, avoid, PL, mk) {
+  const S = JSON.parse(k.steps), l = local(t), h = l.date + ' ' + Math.floor(l.min / 60); let s = JSON.parse(k.state); if (s.h !== h) s = { h, i: 0, n: 0 };
+  for (let tries = 0; tries <= S.length; tries++) {
+    const e = S[s.i % S.length]; if (s.n >= e.n) { s.i = (s.i + 1) % S.length; s.n = 0; continue; }
+    const pl = e.pl && PL.find((p) => p.id === e.pl), r = e.pl ? pl && mk(pl, pl.ad ? 'jingle' : 'playlist') : standard(ch, PL, mk);
+    if (r) { s.n++; update('clocks', k.id, { state: JSON.stringify(s) }); return r; } s.i = (s.i + 1) % S.length; s.n = 0;
+  } return null;
+}
+function standard(ch, PL, mk) {
   let std = PL.filter((p) => p.type === 'std' && get(`SELECT 1 FROM playlist_items i JOIN media m ON m.id=i.media_id WHERE i.playlist_id=? AND ${ready} LIMIT 1`, p.id));
   while (std.length) {
     let x = Math.random() * std.reduce((a, p) => a + p.weight, 0); const pl = std.find((p) => (x -= p.weight) < 0) || std[0];
@@ -88,7 +104,7 @@ export function decide(ch, t, avoid, sim) {
   return null;
 }
 
-const ctxAt = (chId, t) => { const p = activeProgram(chId, t); return p?.playlist_id ? 's' + p.id : ''; };
+const ctxAt = (chId, t) => { const p = activeProgram(chId, t); if (p?.playlist_id) return 's' + p.id; const k = channel(chId)?.type === 'rd' && clockAt(chId, t); return k ? 'k' + k.id + '.' + Math.floor(t / 3600) : ''; };
 
 export function listQueue(chId) {
   return all('SELECT m.*, q.id qid, q.src, q.manual, q.playlist_id, q.req_id, q.pos, q.ctx, p.name playlist FROM queue q JOIN media m ON m.id=q.media_id LEFT JOIN playlists p ON p.id=q.playlist_id WHERE q.channel_id=? ORDER BY q.pos', chId);

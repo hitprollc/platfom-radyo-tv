@@ -68,6 +68,7 @@ async function analyze(m) {
     if (p.tags.title && m.src === 'upload') o.title = String(p.tags.title).slice(0, 200);
     if (p.tags.artist && !m.artist) o.artist = String(p.tags.artist).slice(0, 200);
     if (p.tags.album) o.album = String(p.tags.album).slice(0, 200); if (p.tags.genre) o.genre = String(p.tags.genre).slice(0, 80);
+    const ly = Object.entries(p.tags).find(([k]) => /^(unsynced|sync(ed)?)?lyrics/.test(k)); if (ly && !m.lyrics) o.lyrics = String(ly[1]).replace(/\r\n?/g, '\n').trim().slice(0, 20000);
     if (p.a) {
       const r = await exec('ffmpeg', ['-hide_banner', '-nostats', '-i', f, '-map', '0:a:0', '-af', 'silencedetect=n=-48dB:d=0.4,ebur128=framelog=quiet', '-f', 'null', '-']);
       const I = r.err.match(/I:\s+(-?[\d.]+) LUFS/g)?.at(-1)?.match(/-?[\d.]+/); if (I && +I[0] > -60) o.gain = +I[0];

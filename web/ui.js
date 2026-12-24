@@ -19,7 +19,7 @@ export function Input({ f, v, set, vals }) {
   switch (f.t) {
     case 'sw': return html`<${Sw} on=${v} set=${set} label=${f.l} />`;
     case 'seg': return html`<${Seg} o=${o} v=${v} set=${set} />`;
-    case 'sel': return html`<select class="f" id=${id} value=${v ?? ''} onChange=${(e) => set(e.target.value === '' ? null : isNaN(e.target.value) ? e.target.value : +e.target.value)}>${f.none && html`<option value="">${f.none}</option>`}${o.map(([k, t]) => html`<option value=${k} selected=${k === v}>${t}</option>`)}</select>`;
+    case 'sel': return html`<select class="f" id=${id} value=${(f.none ? v || '' : v) ?? ''} onChange=${(e) => set(e.target.value === '' ? null : isNaN(e.target.value) ? e.target.value : +e.target.value)}>${f.none && html`<option value="">${f.none}</option>`}${o.map(([k, t]) => html`<option value=${k} selected=${k === v}>${t}</option>`)}</select>`;
     case 'range': return html`<div class="r" style="width:100%"><input type="range" id=${id} aria-label=${f.l} min=${f.a} max=${f.b} step=${f.st || 1} value=${v} onInput=${num} /><span class="n" style="flex:none;min-width:66px;text-align:right">${v}${f.u || ''}</span></div>`;
     case 'num': return html`<input class="f n" type="number" id=${id} min=${f.a} max=${f.b} value=${v} onInput=${num} />`;
     case 'area': return html`<textarea class="f" id=${id} value=${v ?? ''} onInput=${(e) => set(e.target.value)}></textarea>`;
