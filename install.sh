@@ -46,7 +46,7 @@ fi
 
 # Yon lòt lojisyèl ki pran pò nou yo (Apache, Nginx...) ta anpeche platfòm nan limen: pito n di sa klè davans.
 if [ -z "$(docker compose ps -q web 2>/dev/null)" ] && command -v ss >/dev/null; then
-  for p in 80 443 1935 3478; do
+  for p in 80 "${HTTPS_PORT:-443}" 1935 3478; do
     who=$(ss -Hltnp "sport = :$p" 2>/dev/null | sed -n 's/.*users:(("\([^"]*\)".*/\1/p' | head -1)
     [ -z "$(ss -Hltn "sport = :$p" 2>/dev/null)" ] || die "Pò $p deja okipe pa ${who:-yon lòt lojisyèl}. Etenn li (egzanp: systemctl disable --now ${who:-apache2}), epi relanse enstalasyon an."
   done

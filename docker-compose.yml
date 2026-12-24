@@ -30,8 +30,8 @@ services:
       - ./data-caddy:/data
     ports:
       - "80:80"
-      - "443:443"
-      - "443:443/udp"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
     depends_on: [app]
     logging: *logging
   # Ede envite yo konekte ak estidyo a lè rezo yo a fèmen (STUN ak TURN).

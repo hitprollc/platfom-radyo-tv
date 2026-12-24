@@ -15,7 +15,8 @@ jobs:
       - run: for f in server/*.js; do node --check "$f"; done && bash -n install.sh
       - name: Enstale l tankou sou yon vrè sèvè
         run: |
-          sudo bash install.sh </dev/null
+          # Machin GitHub yo gen pwòp pwoksi pa yo sou pò 443 pafwa. Nou pa manyen l: tès la pran yon lòt pò.
+          sudo HTTPS_PORT=8443 bash install.sh </dev/null
           sleep 5
           curl -fsS http://localhost/api/me
           sudo docker compose ps --format '{{.Service}} {{.State}}'
