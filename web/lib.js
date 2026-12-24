@@ -1,33 +1,44 @@
 import { html, render, h, Component, useState, useEffect, useRef, useMemo, useCallback } from './vendor/preact.js';
 export { html, render, h, Component, useState, useEffect, useRef, useMemo, useCallback };
 
+/** Lang paj sa a. Sèvè a mete l sou <html>, epi li voye kòd la tou tradui. */
+export const LANG = globalThis.document?.documentElement.lang || 'ht', LANGS = [['ht', 'Kreyòl'], ['fr', 'Français'], ['en', 'English'], ['es', 'Español']];
+/** w: 'p' pou panel la, 's' pou sit yo. Chwa a rete nan navigatè moun nan 1 an. */
+export function setLang(w, l) { document.cookie = `lang_${w}=${l}; path=/; max-age=31536000; samesite=lax`; const u = new URL(location.href); if (u.searchParams.has('lang')) { u.searchParams.delete('lang'); location.replace(u); } else location.reload(); }
+/** Rezon sèvè a bay lè li fèmen yon koneksyon dirèk. Tèks agoch la se kle a. */
+const WHY = { 'Envitasyon sa a fèmen': 'Envitasyon sa a fèmen', 'Estidyo a louvri yon lòt kote': 'Estidyo a louvri yon lòt kote', 'Ou soti nan estidyo a': 'Ou soti nan estidyo a', 'Estidyo a plen': 'Estidyo a plen', 'Aksè ou fini': 'Aksè ou fini', 'Yon lòt moun deja nan estidyo a': 'Yon lòt moun deja nan estidyo a', 'Sèvè a twò chaje': 'Sèvè a twò chaje', 'Ankodè a kanpe': 'Ankodè a kanpe' };
+export const why = (r) => WHY[r] || r;
+export const LangPick = ({ w, st = '' }) => html`<select class="lgp" lang=${LANG} aria-label="Lang" style=${st} value=${LANG} onChange=${(e) => setLang(w, e.target.value)}>${LANGS.map(([k, n]) => html`<option value=${k} lang=${k} selected=${k === LANG}>${n}</option>`)}</select>`;
+
 export async function api(method, url, body) {
-  const r = await fetch('/api' + url, { method, headers: { 'x-req': '1', ...(body !== undefined && { 'content-type': 'application/json' }) }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const r = await fetch('/api' + url, { method, headers: { 'x-req': '1', 'x-lang': LANG, ...(body !== undefined && { 'content-type': 'application/json' }) }, body: body === undefined ? undefined : JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
-  if (r.status === 401 && url !== '/login' && url !== '/me/pass') dispatchEvent(new Event('out'));
+  if (r.status === 401 && url !== '/login' && url !== '/me/pass') dispatchEvent(new Event('dekonekte'));
   if (!r.ok) throw new Error(j.error || 'Sèvè a pa reponn');
   return j;
 }
 export const GET = (u) => api('GET', u);
 
 export const num = (n) => String(Math.round(n || 0)).replace(/\B(?=(\d{3})+$)/g, '\u00a0');
-export const dec = (n, d = 1) => (Math.round(n * 10 ** d) / 10 ** d).toString().replace('.', ',');
-export const size = (b) => (b >= 1e12 ? dec(b / 1e12, 2) + ' TB' : b >= 1e9 ? dec(b / 1e9, 2) + ' GB' : b >= 1e6 ? dec(b / 1e6) + ' MB' : num(b / 1e3) + ' KB');
+export const dec = (n, d = 1) => (Math.round(n * 10 ** d) / 10 ** d).toString().replace('.', LANG === 'en' ? '.' : ',');
+export const size = (b) => (b >= 1e12 ? dec(b / 1e12, 2) + '\u00a0TB' : b >= 1e9 ? dec(b / 1e9, 2) + '\u00a0GB' : b >= 1e6 ? dec(b / 1e6) + '\u00a0MB' : num(b / 1e3) + '\u00a0KB');
 const p2 = (n) => String(n).padStart(2, '0');
 export const mm = (s) => { s = Math.max(0, Math.floor(s || 0)); return s >= 3600 ? `${Math.floor(s / 3600)}:${p2(Math.floor(s % 3600 / 60))}:${p2(s % 60)}` : `${Math.floor(s / 60)}:${p2(s % 60)}`; };
 export const long = (s) => { s = Math.floor(s || 0); return s >= 86400 ? `${Math.floor(s / 86400)} jou` : s >= 3600 ? `${Math.floor(s / 3600)} è ${p2(Math.floor(s % 3600 / 60))}` : s >= 60 ? `${Math.floor(s / 60)} min` : `${s} s`; };
 export const TZ = { v: 'America/Port-au-Prince' };
 const F = (o) => { try { return new Intl.DateTimeFormat('en-US', { timeZone: TZ.v, ...o }); } catch { return new Intl.DateTimeFormat('en-US', o); } };
-export const hour = (t, sec) => F({ hour: 'numeric', minute: '2-digit', ...(sec && { second: '2-digit' }) }).format(new Date(t * 1000)).replace('AM', 'a.m.').replace('PM', 'p.m.');
-export const MO = ['janvye', 'fevriye', 'mas', 'avril', 'me', 'jen', 'jiyè', 'out', 'septanm', 'oktòb', 'novanm', 'desanm'];
+export const hour = (t, sec) => F({ hour: LANG === 'fr' ? '2-digit' : 'numeric', minute: '2-digit', ...(LANG === 'fr' && { hourCycle: 'h23' }), ...(sec && { second: '2-digit' }) }).format(new Date(t * 1000)).replace('AM', 'a.m.').replace('PM', 'p.m.');
+const mon = (w) => Array.from({ length: 12 }, (_, m) => new Intl.DateTimeFormat(LANG, { month: w, timeZone: 'UTC' }).format(new Date(Date.UTC(2026, m, 15))));
+export const MO = LANG === 'ht' ? ['janvye', 'fevriye', 'mas', 'avril', 'me', 'jen', 'jiyè', 'out', 'septanm', 'oktòb', 'novanm', 'desanm'] : mon('long');
+const M3 = LANG === 'ht' ? MO.map((m) => m.slice(0, 3)) : mon('short');
 export const DAYS = ['Lendi', 'Madi', 'Mèkredi', 'Jedi', 'Vandredi', 'Samdi', 'Dimanch'];
 export const parts = (t = Date.now() / 1000) => { const p = Object.fromEntries(F({ weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(new Date(t * 1000)).map((x) => [x.type, x.value])); return { wd: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(p.weekday), d: +p.day, m: +p.month - 1, y: +p.year, min: +p.hour * 60 + +p.minute }; };
-export const date = (t) => { if (!t) return '–'; const p = parts(t); return `${p.d} ${MO[p.m].slice(0, 3)} ${p.y}`; };
-export const when = (t) => { if (!t) return '–'; const a = parts(t), b = parts(); return (a.d === b.d && a.m === b.m && a.y === b.y ? '' : `${a.d} ${MO[a.m].slice(0, 3)}, `) + hour(t); };
-export const hm = (min) => { min %= 1440; const x = Math.floor(min / 60); return `${x % 12 || 12}:${p2(min % 60)} ${x < 12 ? 'a.m.' : 'p.m.'}`; };
+export const date = (t) => { if (!t) return '–'; const p = parts(t); return `${p.d} ${M3[p.m]} ${p.y}`; };
+export const when = (t) => { if (!t) return '–'; const a = parts(t), b = parts(); return (a.d === b.d && a.m === b.m && a.y === b.y ? '' : `${a.d} ${M3[a.m]}, `) + hour(t); };
+export const hm = (min) => { min %= 1440; const x = Math.floor(min / 60); if (LANG === 'fr') return `${p2(x)}:${p2(min % 60)}`; return `${x % 12 || 12}:${p2(min % 60)} ${x < 12 ? 'a.m.' : 'p.m.'}`; };
 const KR = { HT: 'Ayiti', US: 'Etazini', DO: 'Repiblik Dominikèn', CA: 'Kanada', FR: 'Frans', BR: 'Brezil', CL: 'Chili', CU: 'Kiba', JM: 'Jamayik', BS: 'Bahamas', MX: 'Meksik', GP: 'Gwadloup', MQ: 'Matinik', GF: 'Giyàn', GB: 'Wayòm Ini', DE: 'Almay', ES: 'Espay', IT: 'Itali', BE: 'Bèljik', CH: 'Swis' };
-let dn; try { dn = new Intl.DisplayNames('fr', { type: 'region' }); } catch { /* ansyen navigatè */ }
-export const country = (c) => { if (!c) return 'Enkoni oswa lokal'; try { return KR[c] || dn?.of(c) || c; } catch { return c; } };
+let dn; try { dn = new Intl.DisplayNames(LANG === 'ht' ? 'fr' : LANG, { type: 'region' }); } catch { /* ansyen navigatè */ }
+export const country = (c) => { if (!c) return 'Enkoni oswa lokal'; try { return (LANG === 'ht' && KR[c]) || dn?.of(c) || c; } catch { return c; } };
 export const COUNTRIES = 'AF AL DZ AD AO AG AR AM AU AT AZ BS BH BD BB BY BE BZ BJ BO BA BW BR BN BG BF BI CV KH CM CA CF TD CL CN CO KM CG CD CR CI HR CU CY CZ DK DJ DM DO EC EG SV GQ ER EE ET FJ FI FR GF GP GA GM GE DE GH GR GD GT GN GW GY HT HN HK HU IS IN ID IR IQ IE IL IT JM JP JO KZ KE KW KG LA LV LB LS LR LY LT LU MG MW MY MV ML MT MQ MR MU MX MD MC MN ME MA MZ MM NA NP NL NZ NI NE NG MK NO OM PK PA PG PY PE PH PL PT PR QA RE RO RU RW KN LC VC SN RS SC SL SG SK SI SO ZA KR SS ES LK SD SR SE CH SY TW TJ TZ TH TG TT TN TR TM UG UA AE GB US UY UZ VE VN YE ZM ZW'.split(' ').map((c) => [c, country(c)]).sort((a, b) => a[1].localeCompare(b[1], 'fr'));
 
 export const I = {

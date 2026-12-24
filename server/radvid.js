@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { HLS, RUN, MEDIA, FONT, ICE_PORT } from './config.js';
+import { airLang, tr } from './lang.js';
 import { all, setting, secret, log } from './db.js';
 import { channel, channels, outputs } from './channels.js';
 import { Proc, proc } from './proc.js';
@@ -19,7 +20,7 @@ async function paint(c) {
   const s = rd.state(c.id), n = s.live || s.on, acc = (setting('accent_rd') || '#1976d2').replace(/[^0-9a-f]/gi, ''), img = s.live ? c.logo : s.on?.thumb || c.logo, title = n?.title || c.name, art = (s.live ? s.live.name : s.on?.artist) || '';
   const sig = crypto.createHash('md5').update(JSON.stringify([title, art, img, c.name, acc, !!s.live])).digest('hex'), o = S.get(c.id) || {}; if (o.sig === sig) return; S.set(c.id, { ...o, sig });
   const out = path.join(RUN, `radvid-${c.id}.jpg`), t = (k, v) => { const f = path.join(RUN, `radvid-${c.id}-${k}.txt`); fs.writeFileSync(f, v || ' '); return `expansion=none:textfile=${f}`; }, tt = wrap(title, 24), two = tt.includes('\n');
-  const fc = `[0:v]split[a][b];[a]scale=${W / 8}:${H / 8}:force_original_aspect_ratio=increase,crop=${W / 8}:${H / 8},gblur=sigma=5,eq=brightness=-0.1:saturation=1.3,scale=${W}:${H},drawbox=t=fill:color=0x0b1220@0.42[bg];[b]scale=400:400:force_original_aspect_ratio=decrease,pad=400:400:(ow-iw)/2:(oh-ih)/2:color=0x0b1220[cv];[bg][cv]overlay=80:120,drawtext=fontfile=${FONT}:text='${s.live ? 'AN DIRÈK' : 'SOU ANTÈN'}':fontcolor=white:fontsize=22:x=552:y=138:box=1:boxborderw=12:boxcolor=0x${s.live ? 'bb2d3b' : acc},drawtext=fontfile=${FONT}:${t('t', tt)}:fontcolor=white:fontsize=44:line_spacing=10:x=540:y=196,drawtext=fontfile=${light}:${t('a', wrap(art, 36, 1))}:fontcolor=0xd5dbe6:fontsize=30:x=540:y=${two ? 318 : 262},drawtext=fontfile=${light}:${t('n', wrap(c.name, 44, 1))}:fontcolor=0xd5dbe6:fontsize=26:x=540:y=478,format=yuvj420p`;
+  const fc = `[0:v]split[a][b];[a]scale=${W / 8}:${H / 8}:force_original_aspect_ratio=increase,crop=${W / 8}:${H / 8},gblur=sigma=5,eq=brightness=-0.1:saturation=1.3,scale=${W}:${H},drawbox=t=fill:color=0x0b1220@0.42[bg];[b]scale=400:400:force_original_aspect_ratio=decrease,pad=400:400:(ow-iw)/2:(oh-ih)/2:color=0x0b1220[cv];[bg][cv]overlay=80:120,drawtext=fontfile=${FONT}:text='${tr(airLang(c.id), s.live ? 'AN DIRÈK' : 'SOU ANTÈN').replace(/'/g, '’')}':fontcolor=white:fontsize=22:x=552:y=138:box=1:boxborderw=12:boxcolor=0x${s.live ? 'bb2d3b' : acc},drawtext=fontfile=${FONT}:${t('t', tt)}:fontcolor=white:fontsize=44:line_spacing=10:x=540:y=196,drawtext=fontfile=${light}:${t('a', wrap(art, 36, 1))}:fontcolor=0xd5dbe6:fontsize=30:x=540:y=${two ? 318 : 262},drawtext=fontfile=${light}:${t('n', wrap(c.name, 44, 1))}:fontcolor=0xd5dbe6:fontsize=26:x=540:y=478,format=yuvj420p`;
   const src = img && fs.existsSync(path.join(MEDIA, img)) ? ['-i', path.join(MEDIA, img)] : ['-f', 'lavfi', '-i', `gradients=s=400x400:c0=0x${acc}:c1=0x0b1220:x0=0:y0=0:x1=400:y1=400:d=1`], r = await exec('ffmpeg', ['-y', '-v', 'error', ...src, '-filter_complex', fc, '-frames:v', '1', '-q:v', '2', '-f', 'mjpeg', out + '.tmp']);
   if (r.code) return log('ERÈ', 'videyo', r.err.trim().slice(-200), c.id); fs.renameSync(out + '.tmp', out);
 }

@@ -34,7 +34,7 @@ function freePort(type) {
   throw Object.assign(new Error('Pa gen pò lib ankò. Louvri plis pò nan konfigirasyon sèvè a.'), { status: 409 });
 }
 
-export function createChannel({ type, name, descr = '' }) {
+export function createChannel({ type, name, descr = '' }, t = (x) => x) {
   let slug = slugify(name), n = 1; while (get('SELECT 1 FROM channels WHERE slug=?', slug)) slug = slugify(name) + '-' + ++n;
   const cfg = DEFAULTS[type]();
   const id = insert('channels', { type, name, slug, descr, enabled: 1, cfg: JSON.stringify(cfg), port: freePort(type), created: now() });
@@ -43,8 +43,8 @@ export function createChannel({ type, name, descr = '' }) {
       .map(([name, width, height, bitrate, abitrate, enabled]) => ({ name, codec: 'h264', width, height, bitrate, abitrate, enabled }))
     : [['radyo.mp3', 'mp3', 192, 1], ['mobil.aac', 'aac', 64, 1]].map(([name, codec, bitrate, enabled]) => ({ name, codec, bitrate, abitrate: 0, enabled }));
   for (const o of O) insert('outputs', { channel_id: id, ...o });
-  insert('playlists', { channel_id: id, name: 'Woulman jeneral', descr: 'Jwe tout tan lè pa gen lòt pwogram', type: 'std', created: now() });
-  insert('playlists', { channel_id: id, name: 'Sekou', descr: 'Jwe sèlman si pa gen anyen ankò', type: 'fallback', created: now() });
+  insert('playlists', { channel_id: id, name: t('Woulman jeneral'), descr: t('Jwe tout tan lè pa gen lòt pwogram'), type: 'std', created: now() });
+  insert('playlists', { channel_id: id, name: t('Sekou'), descr: t('Jwe sèlman si pa gen anyen ankò'), type: 'fallback', created: now() });
   return channel(id);
 }
 export function saveCfg(id, patch) { const c = channel(id); update('channels', id, { cfg: JSON.stringify({ ...c.cfg, ...patch }) }); return channel(id); }

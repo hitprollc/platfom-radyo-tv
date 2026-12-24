@@ -1,5 +1,5 @@
 // Ekip la: moun, wòl, envitasyon ak istorik.
-import { html, useState, useEffect, api, GET, when, Mark, Ic, I } from './lib.js';
+import { html, useState, useEffect, api, GET, when, Mark, Ic, I, LangPick } from './lib.js';
 import { act, say, cp, Drawer, Table, Tag, Main, Seg, Sw, Input, Toast } from './ui.js';
 import { useData } from './pages.js';
 import { TwoStep } from './sekirite.js';
@@ -71,7 +71,7 @@ export function History({ cx }) {
 }
 
 // ───────────── Paj anvan panel la ─────────────
-const Box = ({ brand, t, children, onSubmit }) => html`<div class=${`app light tv lgn ${brand.look?.login?.photo ? 'fo' : ''}`} style=${panelCss(brand.look, 'tv', false) + (brand.look?.login?.photo ? `;--lb:url(/mak/${brand.look.login.photo})` : '')}><form class="c" onSubmit=${onSubmit || ((e) => e.preventDefault())}><div class="cb gd" style="gap:16px;padding:28px"><div class="r"><${Mark} b=${brand} name=${brand.name} /></div><h1>${t}</h1>${children}</div></form><${Toast} /></div>`;
+const Box = ({ brand, t, children, onSubmit }) => html`<div class=${`app light tv lgn ${brand.look?.login?.photo ? 'fo' : ''}`} style=${panelCss(brand.look, 'tv', false) + (brand.look?.login?.photo ? `;--lb:url(/mak/${brand.look.login.photo})` : '')}><form class="c" onSubmit=${onSubmit || ((e) => e.preventDefault())}><div class="cb gd" style="gap:16px;padding:28px"><div class="r"><${Mark} b=${brand} name=${brand.name} /></div><h1>${t}</h1>${children}<${LangPick} w="p" st="justify-self:center" /></div></form><${Toast} /></div>`;
 export function Invite({ token, brand, done }) {
   const [d, sd] = useState(null), [bad, sb] = useState(''), [p, sp] = useState(''), [busy, sz] = useState(false), out = () => { location.hash = ''; done(); };
   useEffect(() => { api('POST', '/invite/check', { token }).then(sd, (e) => sb(e.message)); }, [token]);

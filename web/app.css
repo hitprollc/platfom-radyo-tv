@@ -80,3 +80,5 @@ video,canvas.pv{background:#000;display:block;width:100%}
 .arz{display:grid;gap:6px}.arr{display:flex;align-items:center;gap:8px;background:var(--s1);border:1px solid var(--ln);border-radius:8px;padding:5px 6px 5px 10px;min-height:44px}.arr.off{opacity:.55}.arr[draggable=true]{cursor:grab}.arr .b{width:36px;min-height:34px;padding:0;flex:none}.arr.on{outline:2px dashed var(--ac)}
 @media(max-width:1180px){.mkg{grid-template-columns:minmax(0,1fr)}.mkp{position:static;order:-1}}
 .tb{border-bottom:1px solid var(--tln,transparent)}.bb{border-top:1px solid var(--tln,transparent)}.tb .f{border:1px solid var(--tln,#fff)}
+.lgp{height:32px;border:1px solid var(--ln);border-radius:min(var(--rb,7px),12px);background:var(--s1);color:inherit;padding:0 8px;font:inherit;font-size:13px;cursor:pointer;max-width:100%}.sd .lgp{background:transparent;border-color:color-mix(in srgb,currentColor 30%,transparent)}.lgp option{color:#1c2330;background:#fff}
+.ch h2.g:not(.el){min-width:min-content}

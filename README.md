@@ -97,6 +97,18 @@ Motè a se [whisper.cpp](https://github.com/ggml-org/whisper.cpp). Li travay sou
 - **Remete:** "Remete orijinal la" retounen aparans ki soti ak platfòm nan, epi Vèsyon kenbe 10 dènye yo.
 - **Meni m**, anba meni an: chak moun ka ranje meni ak tablodbò pa l san l pa chanje sa lòt moun wè.
 
+## Lang
+
+Panel la ak sit piblik yo egziste an kreyòl, franse, anglè ak panyòl.
+
+- **Panel la:** chak moun chwazi lang pa l anba meni an oswa sou paj koneksyon an. Navigatè a sonje chwa a.
+- **Sit yo:** vizitè yo gen yon ti chwa anlè paj la. Ou ka retire l.
+- **Lang pa defo:** Pèsonalizasyon > Lang. "Swiv navigatè moun nan" pran lang telefòn oswa òdinatè moun nan. Yon chèn ka gen pwòp lang pa l nan Aparans sit la.
+- **Player sou lòt sit:** chwazi lang lan nan Player ak widget, oswa ajoute `lang=fr` nan adrès la.
+- Mesaj erè, istorik ekip la, jounal la ak fichye CSV yo swiv lang panel la. Non chèn, tit ak tèks ou ekri yo pa janm tradui.
+
+Tèks yo ekri an kreyòl nan kòd la, epi tradiksyon yo nan `server/lang/*.json`. Lè ou ajoute yon tèks, mete tradiksyon li tou: `npm test` di w sa ki manke. Pou korije yon tradiksyon, chanje l nan fichye sa yo epi relanse sèvè a.
+
 ## Jere l
 
 Lanse kòmand sa yo nan dosye `platfom` la.

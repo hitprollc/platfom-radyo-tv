@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import dns from 'node:dns/promises';
 import net from 'node:net';
+import { airLang, tr } from './lang.js';
 import { all, update, log, now } from './db.js';
 
 /** Webhook yo pa dwe ka frape rezo entèn sèvè a. */
@@ -15,9 +16,9 @@ export async function safeUrl(u) {
 }
 const SAY = { song: (d) => `Kounye a: ${[d.title, d.artist].filter(Boolean).join(' - ')}`, live: (d) => (d.on ? `Live la kòmanse${d.dj ? ': ' + d.dj : ''}` : 'Live la fini'), source: () => 'Yon sous tonbe. Sekou a pran plas la.', silence: (d) => (d.on ? `Atansyon: pa gen son sou antèn${d.title ? ' (' + d.title + ')' : ''}` : 'Son an tounen'), test: () => 'Tès: koneksyon an mache' };
 /** Telegram ak Discord vle yon tèks; tout lòt sit resevwa done yo jan yo ye. */
-export function payload(url, event, data) { const h = new URL(url).hostname, x = `[${data.station || data.channel || 'Platfòm'}] ${SAY[event]?.(data) || event}`; return JSON.stringify(h === 'api.telegram.org' ? { text: x } : /(^|\.)discord(app)?\.com$/.test(h) ? { content: x } : { event, at: now(), ...data }); }
+export function payload(url, event, data, l = 'ht') { const h = new URL(url).hostname, x = `[${data.station || data.channel || 'Platfòm'}] ${tr(l, SAY[event]?.(data)) || event}`; return JSON.stringify(h === 'api.telegram.org' ? { text: x } : /(^|\.)discord(app)?\.com$/.test(h) ? { content: x } : { event, at: now(), ...data }); }
 async function send(h, event, data) {
-  const body = payload(h.url, event, data);
+  const body = payload(h.url, event, data, airLang(h.channel_id));
   try {
     await safeUrl(h.url);
     const r = await fetch(h.url, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(8000), body, headers: { 'content-type': 'application/json', ...(h.secret && { 'x-signature': 'sha256=' + crypto.createHmac('sha256', h.secret).update(body).digest('hex') }) } });

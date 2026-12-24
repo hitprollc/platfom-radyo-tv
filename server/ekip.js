@@ -7,19 +7,24 @@ import { hash, sha } from './crypt.js';
 import { KEYS, PERMS, expired, record } from './dwa.js';
 import { audit, bool, checkPass, need, rx, str } from './api.js';
 import { off } from './deetap.js';
+import { LANGS, langOf, tr } from './lang.js';
+import { pageLang } from './mak.js';
 
 const changed = () => process.emit('platfom:dwa'), WEEK = 7 * 86400;
 
 // ───────────── Wòl ─────────────
 const roles = () => all('SELECT r.*, (SELECT COUNT(DISTINCT user_id) FROM access a WHERE a.role=r.id) n FROM roles r ORDER BY r.sys DESC, r.rowid').map((r) => ({ ...r, perms: r.id === 'admin' ? KEYS : JSON.parse(r.perms), n: r.id === 'admin' ? get(`SELECT COUNT(*) n FROM users WHERE role='admin'`).n : r.n }));
+const LG = Object.keys(LANGS);
 const roleIn = (b, old) => {
+  // Yon wòl pare parèt tradui: si non an pa chanje, nou pa ekri tradiksyon an sou li.
+  if (old && LG.some((l) => b.name === tr(l, old.name))) delete b.name; if (old && LG.some((l) => b.descr === tr(l, old.descr))) delete b.descr;
   const o = {}; if (b.two !== undefined) o.two = bool(b.two); if (old?.sys) return o;
   if (b.name !== undefined || !old) { o.name = str(40, 1)(b.name); need(!get('SELECT 1 FROM roles WHERE lower(name)=lower(?) AND id<>?', o.name, old?.id || ''), 'Gen yon wòl ki gen non sa a deja', 409); }
   if (b.descr !== undefined) o.descr = str(200)(b.descr);
   if (b.perms !== undefined || !old) { const p = KEYS.filter((k) => [].concat(b.perms || []).includes(k)); need(p.length, 'Chwazi omwen yon dwa'); o.perms = JSON.stringify(p); } return o;
 };
 const ROLE = (cx) => { const r = get('SELECT * FROM roles WHERE id=?', cx.p.id); need(r, 'Wòl la pa egziste ankò', 404); return r; };
-route('GET /api/roles', { admin: 1 }, () => ({ perms: PERMS, roles: roles() }));
+route('GET /api/roles', { admin: 1, tr: (o, t) => ({ perms: o.perms.map(([k, ...r]) => [k, ...r.map(t)]), roles: o.roles.map((r) => ({ ...r, name: t(r.name), descr: t(r.descr) })) }) }, () => ({ perms: PERMS, roles: roles() }));
 route('POST /api/roles', { admin: 1 }, (cx) => { const o = roleIn(cx.body), id = 'r' + crypto.randomBytes(5).toString('hex'); insert('roles', { id, ...o }); audit(cx, `kreye wòl ${o.name}`); return { id }; });
 route('PATCH /api/roles/:id', { admin: 1 }, (cx) => {
   const r = ROLE(cx), o = roleIn(cx.body, r); if (!Object.keys(o).length) { cx.noted = 1; return; } run(`UPDATE roles SET ${Object.keys(o).map((k) => k + '=?').join(',')} WHERE id=?`, ...Object.values(o), r.id);
@@ -66,7 +71,7 @@ route('POST /api/users/:id/out', { admin: 1 }, (cx) => { const u = U(cx), n = ru
 
 // ───────────── Lyen envitasyon ─────────────
 const invited = (cx) => { limit('env' + cx.ip, 30, 600); const u = get(`SELECT * FROM users WHERE invite=? AND invite<>'' AND invite_exp>?`, sha(String(cx.body.token || '')), now()); need(u && u.enabled && !expired(u), 'Envitasyon sa a pa bon ankò. Mande administratè a yon lòt lyen.', 404); return u; };
-route('POST /api/invite/check', { pub: 1 }, (cx) => { const u = invited(cx); return { name: u.name, email: u.email, first: !u.pass, roles: u.role === 'admin' ? ['Administratè'] : all('SELECT r.name role, c.name ch FROM access a JOIN roles r ON r.id=a.role JOIN channels c ON c.id=a.channel_id WHERE a.user_id=?', u.id).map((x) => `${x.role}, ${x.ch}`) }; });
+route('POST /api/invite/check', { pub: 1, tr: (o, t) => ({ ...o, roles: o.roles.map((r) => r.replace(/^[^,]+/, t)) }) }, (cx) => { const u = invited(cx); return { name: u.name, email: u.email, first: !u.pass, roles: u.role === 'admin' ? ['Administratè'] : all('SELECT r.name role, c.name ch FROM access a JOIN roles r ON r.id=a.role JOIN channels c ON c.id=a.channel_id WHERE a.user_id=?', u.id).map((x) => `${x.role}, ${x.ch}`) }; });
 route('POST /api/invite/accept', { pub: 1 }, async (cx) => {
   const u = invited(cx); checkPass(cx.body.pass); const pass = await hash(String(cx.body.pass));
   need(run(`UPDATE users SET pass=?, invite='', invite_exp=0 WHERE id=? AND invite=?`, pass, u.id, u.invite).changes, 'Envitasyon sa a deja sèvi', 409); run('DELETE FROM sessions WHERE user_id=?', u.id); changed();
@@ -74,14 +79,16 @@ route('POST /api/invite/accept', { pub: 1 }, async (cx) => {
 });
 
 // ───────────── Istorik ─────────────
-function find(q, n) {
+function find(q, n, l) {
   const W = ['1'], A = []; if (+q.get('user')) { W.push('i.user_id=?'); A.push(+q.get('user')); } if (+q.get('ch')) { W.push('i.channel_id=?'); A.push(+q.get('ch')); } if (+q.get('before')) { W.push('i.id<?'); A.push(+q.get('before')); }
-  const s = (q.get('q') || '').trim().slice(0, 80); if (s) { W.push(`(i.msg LIKE ? ESCAPE '\\' OR i.detail LIKE ? ESCAPE '\\')`); const l = `%${s.replace(/[\\%_]/g, '\\$&')}%`; A.push(l, l); }
-  return all(`SELECT i.*, c.name ch FROM istwa i LEFT JOIN channels c ON c.id=i.channel_id WHERE ${W.join(' AND ')} ORDER BY i.id DESC LIMIT ${n}`, ...A).map((r) => ({ ...r, detail: r.detail ? parse(r.detail) : [] }));
+  const s = (q.get('q') || '').trim().slice(0, 80); if (s && l === 'ht') { W.push(`(i.msg LIKE ? ESCAPE '\\' OR i.detail LIKE ? ESCAPE '\\')`); const l = `%${s.replace(/[\\%_]/g, '\\$&')}%`; A.push(l, l); }
+  const R = all(`SELECT i.*, c.name ch FROM istwa i LEFT JOIN channels c ON c.id=i.channel_id WHERE ${W.join(' AND ')} ORDER BY i.id DESC LIMIT ${s && l !== 'ht' ? 20000 : n}`, ...A).map((r) => ({ ...r, msg: tr(l, r.msg), detail: (r.detail ? parse(r.detail) : []).map(([k, ...v]) => (/^dwa_/.test(k) ? [k, ...v.map((x) => rights(l, x))] : [k === 'aksè' ? tr(l, k) : k, ...v])) }));
+  // Fraz yo ekri an kreyòl nan baz la: nan yon lòt lang, nou chèche nan sa moun nan wè a.
+  const w = s.toLowerCase(); return s && l !== 'ht' ? R.filter((r) => (r.msg + JSON.stringify(r.detail)).toLowerCase().includes(w)).slice(0, n) : R;
 }
-const parse = (s) => { try { return JSON.parse(s); } catch { return []; } };
-route('GET /api/istwa', { admin: 1 }, (cx) => ({ rows: find(cx.q, 100), users: all('SELECT id,name FROM users ORDER BY name'), chs: channels().map((c) => ({ id: c.id, name: c.name })) }));
+const rights = (l, s) => String(s ?? '').split(', ').map((x) => tr(l, x)).join(', '), parse = (s) => { try { return JSON.parse(s); } catch { return []; } };
+route('GET /api/istwa', { admin: 1 }, (cx) => ({ rows: find(cx.q, 100, langOf(cx.req)), users: all('SELECT id,name FROM users ORDER BY name'), chs: channels().map((c) => ({ id: c.id, name: c.name })) }));
 route('GET /api/istwa.csv', { admin: 1 }, (cx) => {
   const q = (v) => { v = String(v ?? ''); if (/^[=+\-@\t]/.test(v)) v = "'" + v; return `"${v.replace(/"/g, '""')}"`; }; cx.res.setHeader('content-disposition', 'attachment; filename="istorik.csv"');
-  send(cx.res, 200, '\ufeff' + ['Lè,Moun,IP,Chèn,Aksyon,Detay', ...find(cx.q, 20000).map((r) => [new Date(r.t * 1000).toISOString(), r.who + (r.via ? ' (API)' : ''), r.ip, r.ch, r.msg, r.detail.map(([k, a, b]) => (a === undefined ? k : `${k}: ${a} > ${b}`)).join('; ')].map(q).join(','))].join('\r\n'), 'text/csv; charset=utf-8'); return cx.res;
+  send(cx.res, 200, '\ufeff' + [tr(pageLang(cx, 'panel'), 'Lè,Moun,IP,Chèn,Aksyon,Detay'), ...find(cx.q, 20000, pageLang(cx, 'panel')).map((r) => [new Date(r.t * 1000).toISOString(), r.who + (r.via ? ' (API)' : ''), r.ip, r.ch, r.msg, r.detail.map(([k, a, b]) => (a === undefined ? k : `${k}: ${a} > ${b}`)).join('; ')].map(q).join(','))].join('\r\n'), 'text/csv; charset=utf-8'); return cx.res;
 });

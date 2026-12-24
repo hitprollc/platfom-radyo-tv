@@ -19,7 +19,8 @@ import * as retou from './retou.js';
 import * as procs from './proc.js';
 import * as backup from './backup.js';
 import * as hooks from './hooks.js';
-import { brand as brandOf, drop as dropLook } from './mak.js';
+import { brand as brandOf, drop as dropLook, pageLang } from './mak.js';
+import { langOf, ours, tr } from './lang.js';
 import { reloadIcecast } from './infra.js';
 import { pass2 } from './deetap.js';
 import { onAir } from './studio.js';
@@ -135,7 +136,7 @@ const start = (c) => (c.type === 'tv' ? tv.startTv(c.id) : rd.startRadio(c.id)),
 export async function restart(c) { dirty.delete(c.id); await stop(c); return start(channel(c.id)); }
 
 route('GET /api/channels', { see: true }, (cx) => channels().filter((c) => can(cx.user, c.id)).map((c) => ({ ...brief(c), can: permsOn(cx.user, c.id) })));
-route('POST /api/channels', { admin: 1 }, async (cx) => { const c = createChannel({ type: one('tv', 'rd')(cx.body.type), name: str(60, 1)(cx.body.name), descr: str(300)(cx.body.descr) }); await start(c); audit(cx, `kreye ${c.name}`, c.id); return brief(c); });
+route('POST /api/channels', { admin: 1 }, async (cx) => { const c = createChannel({ type: one('tv', 'rd')(cx.body.type), name: str(60, 1)(cx.body.name), descr: str(300)(cx.body.descr) }, (x) => tr(langOf(cx.req), x)); await start(c); audit(cx, `kreye ${c.name}`, c.id); return brief(c); });
 route('GET /api/ch/:ch', { see: true }, (cx) => { const c = CH(cx), cfg = { ...c.cfg }; for (const k of SECRET) if (!can(cx.user, c.id, k === 'priv_pass' ? ['reglaj'] : ['teknik'])) delete cfg[k]; return { ...brief(c), port: c.port, cfg, ok: [...Object.keys(CFG[c.type]).filter((k) => can(cx.user, c.id, cfgPerm(k))), ...(can(cx.user, c.id, ['reglaj']) ? ['cname', 'descr', 'slug'] : [])], dirty: dirty.has(c.id) }; });
 route('PATCH /api/ch/:ch', { can: KEYS.slice(2) }, async (cx) => {
   const c = CH(cx), b = cx.body, o = {}, cfg = {}; if (b.name !== undefined) o.name = str(60, 1)(b.name); if (b.descr !== undefined) o.descr = str(300)(b.descr);
@@ -162,7 +163,7 @@ export function upcoming(c) {
   const L = []; if (s.pending) L.push({ ...qrow(s.pending), at: t, locked: true }); if (s.pending) t += cueLen(s.pending);
   for (const q of picker.fill(c.id, t)) { L.push({ ...qrow(q), at: t }); t += cueLen(q); } return L;
 }
-route('GET /api/ch/:ch/live', { see: true }, (cx) => {
+route('GET /api/ch/:ch/live', { see: true, tr: ours }, (cx) => {
   const c = CH(cx), { s } = now1(c), on = s.on, b = brief(c), rep = c.cfg;
   const L = aud.list(c.id), by = (k) => { const m = {}; for (const x of L) m[x[k]] = (m[x[k]] || 0) + 1; return Object.entries(m).sort((a, z) => z[1] - a[1]); };
   return {
@@ -213,9 +214,9 @@ route('GET /api/ch/:ch/chat', { see: ['kominote', 'live'] }, (cx) => all('SELECT
 route('POST /api/ch/:ch/chat', { can: ['kominote', 'live'], n: 'ekri nan chat la' }, (cx) => { insert('chat', { channel_id: CH(cx).id, name: cx.user.name, text: str(500, 1)(cx.body.text), t: now(), staff: 1 }); });
 route('PATCH /api/ch/:ch/chat/:id', { can: ['kominote'], n: 'kache oswa montre yon mesaj chat' }, (cx) => { run('UPDATE chat SET hidden=? WHERE id=? AND channel_id=?', bool(cx.body.hidden), +cx.p.id, CH(cx).id); });
 const kick = (c, s) => { aud.ban(c.id, s.ip, 5); if (s.ice) rd.kickListener(s).catch(() => {}); else aud.close(s.sid); };
-route('GET /api/ch/:ch/audience', { see: ['rapo', 'blokaj'] }, (cx) => aud.list(CH(cx).id).map((s) => ({ id: s.sid, ip: s.ip, country: s.country, device: s.device, client: s.client, quality: s.quality, started: s.started })).sort((a, b) => a.started - b.started));
+route('GET /api/ch/:ch/audience', { see: ['rapo', 'blokaj'], tr: ['device', 'client', 'quality'] }, (cx) => aud.list(CH(cx).id).map((s) => ({ id: s.sid, ip: s.ip, country: s.country, device: s.device, client: s.client, quality: s.quality, started: s.started })).sort((a, b) => a.started - b.started));
 route('DELETE /api/ch/:ch/audience/:id', { can: ['blokaj'] }, (cx) => { const c = CH(cx), s = aud.session(cx.p.id); need(s && s.ch === c.id, 'Moun sa a deja ale', 404); kick(c, s); audit(cx, `fèmen koneksyon ${s.ip}`, c.id); });
-route('GET /api/ch/:ch/history', { see: ['rapo', 'fil', 'live'] }, (cx) => all('SELECT h.*, m.thumb FROM history h LEFT JOIN media m ON m.id=h.media_id WHERE h.channel_id=? ORDER BY h.id DESC LIMIT 500', CH(cx).id).map((h) => ({ ...h, thumb: rd.covers(h.thumb && { id: h.media_id, thumb: 1 }) })));
+route('GET /api/ch/:ch/history', { see: ['rapo', 'fil', 'live'], tr: ours }, (cx) => all('SELECT h.*, m.thumb FROM history h LEFT JOIN media m ON m.id=h.media_id WHERE h.channel_id=? ORDER BY h.id DESC LIMIT 500', CH(cx).id).map((h) => ({ ...h, thumb: rd.covers(h.thumb && { id: h.media_id, thumb: 1 }) })));
 export function report(chId, days) {
   const t0 = now() - days * 86400, W = 'channel_id=? AND started>=?', top = (col, n = 6) => all(`SELECT ${col} k, COUNT(*) n FROM audience WHERE ${W} GROUP BY k ORDER BY n DESC LIMIT ${n}`, chId, t0);
   const d = 'COALESCE(ended,?)-started', a = get(`SELECT COUNT(DISTINCT ip) u, COUNT(*) n, COALESCE(AVG(${d}),0) avg, COALESCE(SUM(${d}),0) sum FROM audience WHERE ${W}`, now(), now(), chId, t0);
@@ -223,9 +224,9 @@ export function report(chId, days) {
   const eff = (s) => all(`SELECT title, artist, SUM(n1-n0) n FROM history WHERE channel_id=? AND started>=? AND n1 IS NOT NULL AND src<>'jingle' GROUP BY title, artist HAVING n ${s > 0 ? '>' : '<'} 0 ORDER BY n ${s > 0 ? 'DESC' : 'ASC'} LIMIT 5`, chId, t0);
   return { unique: a.u, sessions: a.n, avg: a.avg, hours: a.sum / 3600, peak: aud.peak(chId, days * 86400), countries: top('country'), devices: top('device'), clients: top('client'), quality: top('quality'), refs: all(`SELECT CASE WHEN ref='' THEN 'Dirèk' ELSE substr(ref, instr(ref,'//')+2, CASE instr(substr(ref, instr(ref,'//')+2),'/') WHEN 0 THEN 200 ELSE instr(substr(ref, instr(ref,'//')+2),'/')-1 END) END k, COUNT(*) n FROM audience WHERE ${W} GROUP BY k ORDER BY n DESC LIMIT 6`, chId, t0), durations: [dur.a || 0, dur.b || 0, dur.c || 0, dur.d || 0], gain: eff(1), loss: eff(-1), top: all(`SELECT title, artist, COUNT(*) n FROM history WHERE channel_id=? AND started>=? AND src<>'jingle' GROUP BY title, artist ORDER BY n DESC LIMIT 6`, chId, t0) };
 }
-route('GET /api/ch/:ch/report', { see: ['rapo'] }, (cx) => report(CH(cx).id, Math.min(365, Math.max(1, +cx.q.get('days') || 7))));
-route('GET /api/ch/:ch/report.csv', { see: ['rapo'] }, (cx) => { const c = CH(cx), q = (v) => { v = String(v ?? ''); if (/^[=+\-@\t]/.test(v)) v = "'" + v; return `"${v.replace(/"/g, '""')}"`; }, d = (t) => (t ? new Date(t * 1000).toISOString() : ''); cx.res.setHeader('content-disposition', `attachment; filename="rapo-${c.slug}.csv"`); send(cx.res, 200, '\ufeff' + ['Kòmanse,Fini,IP,Peyi,Aparèy,Navigatè,Kalite,MB', ...all('SELECT * FROM audience WHERE channel_id=? AND started>=? ORDER BY id', c.id, now() - 30 * 86400).map((r) => [d(r.started), d(r.ended), r.ip, r.country, r.device, r.client, r.quality, (r.bytes / 1e6).toFixed(1)].map(q).join(','))].join('\r\n'), 'text/csv; charset=utf-8'); return cx.res; });
-route('GET /api/ch/:ch/logs', { see: ['teknik'] }, (cx) => all('SELECT id,t,level,src,msg FROM logs WHERE channel_id=? ORDER BY id DESC LIMIT 300', CH(cx).id));
+route('GET /api/ch/:ch/report', { see: ['rapo'], tr: (o, t) => ({ ...o, ...Object.fromEntries(['devices', 'clients', 'quality', 'refs'].map((k) => [k, o[k].map((r) => ({ ...r, k: t(r.k) }))])) }) }, (cx) => report(CH(cx).id, Math.min(365, Math.max(1, +cx.q.get('days') || 7))));
+route('GET /api/ch/:ch/report.csv', { see: ['rapo'] }, (cx) => { const T = (s) => tr(pageLang(cx, 'panel'), s), c = CH(cx), q = (v) => { v = String(v ?? ''); if (/^[=+\-@\t]/.test(v)) v = "'" + v; return `"${v.replace(/"/g, '""')}"`; }, d = (t) => (t ? new Date(t * 1000).toISOString() : ''); cx.res.setHeader('content-disposition', `attachment; filename="rapo-${c.slug}.csv"`); send(cx.res, 200, '\ufeff' + [T('Kòmanse,Fini,IP,Peyi,Aparèy,Navigatè,Kalite,MB'), ...all('SELECT * FROM audience WHERE channel_id=? AND started>=? ORDER BY id', c.id, now() - 30 * 86400).map((r) => [d(r.started), d(r.ended), r.ip, r.country, T(r.device), T(r.client), r.quality, (r.bytes / 1e6).toFixed(1)].map(q).join(','))].join('\r\n'), 'text/csv; charset=utf-8'); return cx.res; });
+route('GET /api/ch/:ch/logs', { see: ['teknik'], tr: ['src', 'msg'] }, (cx) => all('SELECT id,t,level,src,msg FROM logs WHERE channel_id=? ORDER BY id DESC LIMIT 300', CH(cx).id));
 route('POST /api/ch/:ch/webhooks/:id/test', { can: ['api'], n: 'teste yon webhook' }, async (cx) => { const h = get('SELECT * FROM webhooks WHERE id=? AND channel_id=?', +cx.p.id, CH(cx).id); need(h, 'Webhook la pa egziste', 404); need(await hooks.test(h), 'Sit la pa aksepte mesaj la: ' + get('SELECT last FROM webhooks WHERE id=?', h.id).last); });
 
 // ───────────── Sistèm ─────────────
@@ -233,9 +234,9 @@ let cpu0 = os.cpus(), cpuP = [], net0 = null, netR = { rx: 0, tx: 0 };
 const netNow = () => { try { let r = 0, x = 0; for (const l of fs.readFileSync('/proc/net/dev', 'utf8').split('\n').slice(2)) { const [n, s] = l.split(':'); if (!s || n.trim() === 'lo') continue; const f = s.trim().split(/\s+/); r += +f[0]; x += +f[8]; } return { r, x, t: Date.now() }; } catch { return null; } };
 setInterval(() => { const c = os.cpus(); cpuP = c.map((k, i) => { const a = cpu0[i]?.times || k.times, b = k.times, idle = b.idle - a.idle, tot = Object.keys(b).reduce((s, x) => s + b[x] - a[x], 0); return tot ? Math.round((1 - idle / tot) * 100) : 0; }); cpu0 = c; const n = netNow(); if (n && net0) { const s = (n.t - net0.t) / 1000; netR = { rx: Math.max(0, (n.r - net0.r) * 8 / s), tx: Math.max(0, (n.x - net0.x) * 8 / s) }; } net0 = n; }, 3000).unref();
 const mem = () => { try { const m = fs.readFileSync('/proc/meminfo', 'utf8'), g = (k) => +m.match(new RegExp(k + ':\\s+(\\d+)'))[1] * 1024; return { total: g('MemTotal'), used: g('MemTotal') - g('MemAvailable') }; } catch { return { total: os.totalmem(), used: os.totalmem() - os.freemem() }; } };
-route('GET /api/system', { see: ['teknik'] }, (cx) => { const s = fs.statfsSync(DATA), seen = (p) => cx.user.admin || (p.channel && can(cx.user, p.channel, ['gade', 'teknik'])); return { cpu: cpuP, load: os.loadavg(), mem: mem(), disk: { total: s.blocks * s.bsize, used: (s.blocks - s.bfree) * s.bsize }, net: netR, up: os.uptime(), version: VERSION, services: procs.list().filter(seen).map((p) => ({ id: p.id, title: p.title, sub: p.sub, state: p.state, channel: p.channel, ...procs.usage(p) })) }; });
+route('GET /api/system', { see: ['teknik'], tr: ['title', 'sub', 'err'] }, (cx) => { const s = fs.statfsSync(DATA), seen = (p) => cx.user.admin || (p.channel && can(cx.user, p.channel, ['gade', 'teknik'])); return { cpu: cpuP, load: os.loadavg(), mem: mem(), disk: { total: s.blocks * s.bsize, used: (s.blocks - s.bfree) * s.bsize }, net: netR, up: os.uptime(), version: VERSION, services: procs.list().filter(seen).map((p) => ({ id: p.id, title: p.title, sub: p.sub, state: p.state, channel: p.channel, ...procs.usage(p) })) }; });
 route('POST /api/system/restart', { admin: 1 }, async (cx) => { const p = procs.proc(String(cx.body.id)); need(p, 'Sèvis la pa egziste', 404); audit(cx, 'relanse ' + p.title, p.channel); if (p.id === 'nginx') { setTimeout(() => p.restart(), 300); return; } if (p.channel && /^(tv|radyo)-/.test(p.id)) return void await restart(channel(p.channel)); await p.restart(); });
-route('GET /api/logs', { admin: 1 }, () => all('SELECT l.id,l.t,l.level,l.src,l.msg,c.name channel FROM logs l LEFT JOIN channels c ON c.id=l.channel_id ORDER BY l.id DESC LIMIT 400'));
+route('GET /api/logs', { admin: 1, tr: ['src', 'msg'] }, () => all('SELECT l.id,l.t,l.level,l.src,l.msg,c.name channel FROM logs l LEFT JOIN channels c ON c.id=l.channel_id ORDER BY l.id DESC LIMIT 400'));
 route('GET /api/backups', { admin: 1 }, () => backup.list());
 route('POST /api/backups', { admin: 1 }, (cx) => { audit(cx, 'fè yon kopi sekou'); return { file: backup.make() }; });
 route('GET /api/backups/:id/file', { admin: 1 }, (cx) => { need(backup.NAME.test(cx.p.id) && fs.existsSync(path.join(BACKUPS, cx.p.id)), 'Pa jwenn', 404); cx.res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-disposition': `attachment; filename="${cx.p.id}"` }); fs.createReadStream(path.join(BACKUPS, cx.p.id)).pipe(cx.res); return cx.res; });

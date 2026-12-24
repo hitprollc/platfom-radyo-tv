@@ -6,12 +6,14 @@ import crypto from 'node:crypto';
 import { get, run, now } from './db.js';
 import { sha } from './crypt.js';
 import { can, person, record } from './dwa.js';
+import { DICT, fields, langOf, tr } from './lang.js';
 
 export class Err extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 const routes = [];
 /**
  * route('GET /api/ch/:ch/live', opsyon, fn). Chak wout dwe di ki moun ki ka antre, sinon sèvè a pa demare:
  * pub: tout moun. me: nenpòt moun ki konekte. admin: administratè. can: youn nan dwa sa yo. see: pou li sèlman (dwa "gade" pase tou).
+ * tr: chan ki tradui nan lang moun nan (non yo, oswa yon fonksyon), lè repons lan gen tèks nou menm nou ekri.
  * n: sa istorik la ekri lè fonksyon an pa ekri anyen li menm (0: pa ekri).
  */
 export function route(def, opts, fn) {
@@ -70,6 +72,6 @@ export const server = http.createServer({ requestTimeout: 0, headersTimeout: 300
     }
     if (['POST', 'PATCH', 'PUT', 'DELETE'].includes(req.method) && !r.opts.raw) cx.body = await readBody(req);
     const out = await r.fn(cx); if (cx.user && req.method !== 'GET' && req.method !== 'HEAD' && !cx.noted && r.opts.n !== 0) record(cx, (r.opts.n || req.method + ' ' + url.pathname) + (cx.what ? ' ' + cx.what : ''), cx.p.ch, cx.d);
-    if (!res.headersSent && !res.writableEnded && out !== res) send(res, 200, out);
-  } catch (e) { if (!e.status) console.error(e); if (!res.headersSent) { req.resume(); send(res, e.status || 500, { error: e.status ? e.message : 'Gen yon erè sou sèvè a. Gade jounal la.' }); } else res.destroy(); }
+    if (!res.headersSent && !res.writableEnded && out !== res) { const l = langOf(req), t = r.opts.tr || ['err']; send(res, 200, DICT[l] ? (Array.isArray(t) ? fields(l, out, t) : t(out, (s) => tr(l, s))) : out); }
+  } catch (e) { if (!e.status) console.error(e); if (!res.headersSent) { req.resume(); send(res, e.status || 500, { error: tr(langOf(req), e.status ? e.message : 'Gen yon erè sou sèvè a. Gade jounal la.') }); } else res.destroy(); }
 });

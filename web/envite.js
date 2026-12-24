@@ -1,5 +1,5 @@
 // Paj yon envite: li montre kamera l, li tann, epi li pale ak estidyo a an dirèk.
-import { html, render, useState, useEffect, useRef, api, Logo, store } from './lib.js';
+import { html, render, useState, useEffect, useRef, api, Logo, store, why } from './lib.js';
 
 const tok = decodeURIComponent(location.pathname.split('/')[2] || ''), key = crypto.getRandomValues(new Uint32Array(4)).join('');
 const Vid = ({ st, mute, mirror }) => { const r = useRef(); useEffect(() => { r.current.srcObject = st; if (st) r.current.play().catch(() => {}); }, [st]); return html`<video ref=${r} playsinline muted=${mute} style=${`width:100%;height:100%;object-fit:contain;${mirror ? 'transform:scaleX(-1)' : ''}`}></video>`; };
@@ -19,7 +19,7 @@ function App() {
     const ws = X.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/pub/envite/${tok}`);
     ws.onopen = () => ws.send(JSON.stringify({ t: 'hi', name: X.name, key }));
     ws.onmessage = async (e) => { const m = JSON.parse(e.data), pc = X.pc; if (m.t === 'ice') X.ice = m.ice; if (m.t === 'wait') { ss('wait'); sr(null); sa(false); pc?.close(); } if (m.t === 'in') { ss('in'); call(s); } if (m.t === 'air') sa(m.on); if (m.t === 'sig' && pc) try { if (m.d.sdp) { await pc.setRemoteDescription(m.d.sdp); for (const c of X.q.splice(0)) await pc.addIceCandidate(c); } else if (m.d.ice) pc.remoteDescription ? await pc.addIceCandidate(m.d.ice) : X.q.push(m.d.ice); } catch { ws.close(); } };
-    ws.onclose = (e) => { X.pc?.close(); sr(null); sa(false); if (X.bye) return; if (e.code >= 4000) { s.getTracks().forEach((t) => t.stop()); sc(null); ss('ask'); return se(e.reason); } ss('lost'); setTimeout(() => !X.bye && join(s), 3000); };
+    ws.onclose = (e) => { X.pc?.close(); sr(null); sa(false); if (X.bye) return; if (e.code >= 4000) { s.getTracks().forEach((t) => t.stop()); sc(null); ss('ask'); return se(why(e.reason)); } ss('lost'); setTimeout(() => !X.bye && join(s), 3000); };
   };
   const go = async (e) => { e.preventDefault(); se(''); X.bye = false; X.name = name; store.set('chat', name); const s = cam || await open(); if (s) join(s); };
   const leave = () => { X.bye = true; X.ws?.close(); cam?.getTracks().forEach((t) => t.stop()); sc(null); ss('ask'); };

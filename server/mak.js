@@ -3,11 +3,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { MEDIA, RUN } from './config.js';
-import { all, now, run, setting, update } from './db.js';
+import { all, get, now, run, setting, update } from './db.js';
 import { channel, TZ } from './channels.js';
-import { route, Err, accel, readRaw } from './http.js';
+import { route, Err, accel, cookie, readRaw } from './http.js';
 import { exec } from './media.js';
 import { audit, need, str } from './api.js';
+import { LANGS, choose } from './lang.js';
 import { DASH, FONTS, HEX, ORIG, SECT, SHAPES, SOCIAL, THEMES } from '../web/look.js';
 
 const DIR = path.join(MEDIA, 'mak'), FILE = /^[a-z]{2,8}-[0-9a-f]{16}\.(png|jpg)$/; fs.mkdirSync(DIR, { recursive: true });
@@ -16,6 +17,11 @@ export const look = (ch) => setting(K(ch)) || {};
 /** Sa tout paj yo resevwa. Aparans lan pa gen okenn sekrè ladan l. */
 export const brand = () => { const l = look(); return { name: setting('brand') || 'Tanbou', tv: l.tv?.ac || setting('accent_tv') || ORIG.tv.ac, rd: l.rd?.ac || setting('accent_rd') || ORIG.rd.ac, tz: TZ(), look: l }; };
 export const chLook = (c) => look(c.id);
+/** ?lang= pase anvan, apre sa chwa moun nan, chwa chèn nan, epi chwa platfòm nan. */
+export function pageLang(cx, w) {
+  const l = look().lang || {}, m = w !== 'panel' && /^\/(?:tv|radyo|embed)\/([^/]+)$/.exec(cx.url.pathname), c = m && get('SELECT id FROM channels WHERE slug=?', m[1]);
+  return choose({ q: cx.q.get('lang'), cookie: !cx.q.has('apesi') && cookie(cx.req, w === 'panel' ? 'lang_p' : 'lang_s') }, w === 'panel' ? l.panel : (c && chLook(c).lang) || l.site, cx.req.headers['accept-language']);
+}
 
 // ───────────── Validasyon: nou kite sèlman sa nou konnen ─────────────
 const pick = (o, S) => { const r = {}; if (o && typeof o === 'object') for (const k in S) if (o[k] !== undefined && o[k] !== null && o[k] !== '') { const v = S[k](o[k]); if (v !== undefined && v !== '' && v !== false && !(typeof v === 'object' && !Object.keys(v).length)) r[k] = v; } return r; };
@@ -27,8 +33,9 @@ const link = (v) => { v = str(300)(v); if (!v) return ''; if (!/^https?:\/\//i.t
 const nav = (v) => pick(v, { o: ids(), h: ids() });
 const space = (v) => pick(v, { id: inn(Object.fromEntries(THEMES.map((t) => [t.id, 1]))), ...colors, ...form, mode: inn(MODE), site: inn(MODE), title: str(40) });
 export const UI = (v) => pick(v, { tv: nav, rd: nav, dtv: zones(DASH.tv), drd: zones(DASH.rd) });
-const PLAT = { logo: file, logo2: file, icon: file, noname: yes, tv: space, rd: space, ui: UI, login: (v) => pick(v, { photo: file, title: str(80), msg: str(300), pos: inn({ agoch: 1, adwat: 1, mitan: 1 }) }) };
-const CHAN = (ty) => ({ own: yes, mode: inn(MODE), ac: col, top: col, tone: col, ...form, cover: file, high: inn({ ba: 1, wo: 1 }), head: yes, about: str(2000), social: (v) => pick(v, Object.fromEntries(Object.keys(SOCIAL).map((k) => [k, link]))), sect: zones(SECT[ty]), pl: (v) => pick(v, { ac: col, logo: yes, pos: inn({ tl: 1, tr: 1, bl: 1, br: 1 }), hide: ids(['kalite', 'ekran', 'etiket', 'son', 'vote', 'cast', 'pataje', 'moun']), big: inn({ won: 1, kare: 1, san: 1 }) }) });
+const lang = inn({ ...LANGS, oto: 1 });
+const PLAT = { lang: (v) => pick(v, { panel: lang, site: lang, nopick: yes }), logo: file, logo2: file, icon: file, noname: yes, tv: space, rd: space, ui: UI, login: (v) => pick(v, { photo: file, title: str(80), msg: str(300), pos: inn({ agoch: 1, adwat: 1, mitan: 1 }) }) };
+const CHAN = (ty) => ({ own: yes, lang: inn({ ...LANGS, oto: 1 }), mode: inn(MODE), ac: col, top: col, tone: col, ...form, cover: file, high: inn({ ba: 1, wo: 1 }), head: yes, about: str(2000), social: (v) => pick(v, Object.fromEntries(Object.keys(SOCIAL).map((k) => [k, link]))), sect: zones(SECT[ty]), pl: (v) => pick(v, { ac: col, logo: yes, pos: inn({ tl: 1, tr: 1, bl: 1, br: 1 }), hide: ids(['kalite', 'ekran', 'etiket', 'son', 'vote', 'cast', 'pataje', 'moun']), big: inn({ won: 1, kare: 1, san: 1 }) }) });
 export const clean = (o, ty) => pick(o, ty ? CHAN(ty) : PLAT);
 
 // ───────────── Pibliye ak ansyen vèsyon ─────────────
