@@ -14,6 +14,7 @@ import * as lwen from './vodlwen.js';
 import { tally } from './vwa.js';
 import * as retou from './retou.js';
 import { allowed } from './geo.js';
+import { bar, brand, chLook, icon } from './mak.js';
 
 /** Apèsi nan panel la: yon moun nan ekip la, li pa konte kòm odyans. */
 const staff = (cx, c) => { if (!cx.q.has('p') || !c) return false; const u = userOf(cx.req); return !!u && can(u, c.id); };
@@ -49,11 +50,10 @@ const nowOf = (c) => { const s = c.type === 'tv' ? tv.state(c.id) : rd.state(c.i
 const card = (c) => ({ slug: c.slug, name: c.name, descr: c.descr, type: c.type, logo: c.logo ? `/api/pub/logo/${c.id}` : null, viewers: aud.countOf(c.id), now: nowOf(c), up: c.enabled });
 const votes = (c, ip) => { const o = c.type === 'rd' && c.cfg.vote_on && rd.state(c.id); return { vote: o && !o.live && o.on && !['jingle', 'vwa'].includes(o.on.src) && o.on.folder !== 'Vwa' && o.on.folder !== 'Mesaj koutè' ? tally(o.on.id, ip) : null }; };
 const lyr = (c) => { const s = c.type === 'rd' && c.cfg.pawol_on && rd.state(c.id); return !!(s && s.on && !s.live && get(`SELECT 1 FROM media WHERE id=? AND lyrics<>''`, s.on.id)); };
-const brand = () => ({ name: setting('brand') || 'Tanbou', tv: setting('accent_tv') || '#cf4c10', rd: setting('accent_rd') || '#1976d2', tz: TZ() });
 route('GET /api/pub/site/:type', { pub: 1 }, (cx) => ({ brand: brand(), channels: channels(cx.p.type).filter((c) => c.cfg.pubopen && c.enabled).map((c) => (c.type === 'rd' && c.cfg.priv_on ? shut(c) : card(c))) }));
 route('GET /api/pub/ch/:slug', { pub: 1 }, (cx) => {
-  const c = CHS(cx, null, true), tvc = c.type === 'tv'; cors(cx.res); if (locked(cx, c)) return { ...shut(c), brand: brand(), t: now() };
-  return { ...card(c), brand: brand(), t: now(), blocked: !allowed(c, cx.ip), autoplay: c.cfg.autoplay, retou: tvc && c.cfg.retou ? retou.span(c.id) : 0, chat: tvc && c.cfg.chat_on, req: !tvc && c.cfg.req_on, vwa: !tvc && c.cfg.vwa_on ? c.cfg.vwa_max : 0, ...votes(c, cx.ip),
+  const c = CHS(cx, null, true), tvc = c.type === 'tv'; cors(cx.res); if (locked(cx, c)) return { ...shut(c), brand: brand(), look: chLook(c), t: now() };
+  return { ...card(c), brand: brand(), look: chLook(c), t: now(), blocked: !allowed(c, cx.ip), autoplay: c.cfg.autoplay, retou: tvc && c.cfg.retou ? retou.span(c.id) : 0, chat: tvc && c.cfg.chat_on, req: !tvc && c.cfg.req_on, vwa: !tvc && c.cfg.vwa_on ? c.cfg.vwa_max : 0, ...votes(c, cx.ip),
     src: tvc ? `/hls/${c.slug}/live.m3u8` : outputs(c.id).filter((o) => o.enabled).map((o) => ({ name: `${o.codec.toUpperCase()}, ${o.bitrate} kbps`, url: `/listen/${c.slug}/${o.name}${tk(c)}` })),
     djs: tvc || !c.cfg.djs_on ? [] : all('SELECT id, name, bio, photo FROM djs WHERE channel_id=? AND enabled=1 ORDER BY name', c.id).filter((d) => d.photo || d.bio).map((d) => ({ name: d.name, bio: d.bio, photo: djPic(d.id), next: picker.upcomingPrograms(c.id, 60).find((p) => p.dj_id === d.id)?.from })),
     programs: picker.upcomingPrograms(c.id, 6).map((p) => ({ title: p.title, from: p.from, to: p.to, on: p.on })),
@@ -100,14 +100,18 @@ route('GET /epg/:slug.xml', { pub: 1 }, (cx) => { const c = CHS(cx), f = (t) => 
 
 // Paj HTML yo
 const CSP = "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; worker-src 'self' blob:; connect-src 'self' ws: wss:; font-src 'self'; object-src 'none'; base-uri 'none'";
-const page = (file, title) => (cx, frame = "'none'") => { cx.res.setHeader('content-security-policy', `${CSP.replace("media-src 'self' blob:", "media-src 'self' blob:" + lwen.origin())}; frame-ancestors ${frame}`); cx.res.setHeader('cache-control', 'no-cache'); send(cx.res, 200, fs.readFileSync(path.join(ROOT, 'web', file), 'utf8').replaceAll('%BRAND%', xml(title || brand().name)).replace('%APP%', cx.url.pathname.startsWith('/radyo') ? 'radyo' : 'tv'), 'text/html; charset=utf-8'); return cx.res; };
+const page = (file, title) => (cx, frame = cx.q.has('apesi') ? "'self'" : "'none'") => { const w = file === 'panel.html' ? 'panel' : cx.url.pathname.startsWith('/radyo') ? 'radyo' : 'tv'; cx.res.setHeader('content-security-policy', `${CSP.replace("media-src 'self' blob:", "media-src 'self' blob:" + lwen.origin())}; frame-ancestors ${frame}`); cx.res.setHeader('cache-control', 'no-cache'); send(cx.res, 200, fs.readFileSync(path.join(ROOT, 'web', file), 'utf8').replaceAll('%BRAND%', xml(title || brand().name)).replace('%APP%', w).replace('%BAR%', bar(w)).replace('%ICON%', icon('c') || '/static/icon.svg').replace('%TOUCH%', icon('a') || '/static/ikon-192.png'), 'text/html; charset=utf-8'); return cx.res; };
 const panel = page('panel.html'), site = page('site.html'), envite = page('envite.html');
 route('GET /envite/:tok', { pub: 1 }, (cx) => envite(cx));
 // Fichye sa yo kite moun enstale panel la, sit TV a oswa sit radyo a kòm yon aplikasyon sou telefòn yo.
-const APPS = { panel: ['/panel', 'Panel', '#1f2433'], tv: ['/tv', 'TV', '#161a26'], radyo: ['/radyo', 'Radyo', '#1565b8'] };
-route('GET /aplikasyon/:w.json', { pub: 1 }, (cx) => { const a = Object.hasOwn(APPS, cx.p.w) && APPS[cx.p.w]; if (!a) throw new Err(404, 'Pa jwenn'); const n = `${brand().name} ${a[1]}`; send(cx.res, 200, JSON.stringify({ id: a[0], name: n, short_name: n, lang: 'ht', start_url: a[0], scope: '/', display: 'standalone', background_color: a[2], theme_color: a[2], icons: [192, 512].flatMap((s) => [{ src: `/static/ikon-${s}.png`, sizes: `${s}x${s}`, type: 'image/png', purpose: 'any' }, { src: `/static/ikon-${s}.png`, sizes: `${s}x${s}`, type: 'image/png', purpose: 'maskable' }]) }), 'application/manifest+json; charset=utf-8'); return cx.res; });
+const APPS = { panel: ['/panel', 'Panel'], tv: ['/tv', 'TV'], radyo: ['/radyo', 'Radyo'] };
+route('GET /aplikasyon/:w.json', { pub: 1 }, (cx) => {
+  const w = cx.p.w, a = Object.hasOwn(APPS, w) && APPS[w]; if (!a) throw new Err(404, 'Pa jwenn'); const b = brand(), t = { tv: b.look.tv?.title, radyo: b.look.rd?.title }[w], n = t || `${b.name} ${a[1]}`, c = bar(w);
+  const ic = icon('b') ? [[icon('a'), 192, 'any'], [icon('b'), 512, 'any'], [icon('d') || icon('b'), 512, 'maskable']] : [192, 512].flatMap((s) => ['any', 'maskable'].map((p) => [`/static/ikon-${s}.png`, s, p]));
+  send(cx.res, 200, JSON.stringify({ id: a[0], name: n, short_name: n, lang: 'ht', start_url: a[0], scope: '/', display: 'standalone', background_color: c, theme_color: c, icons: ic.map(([src, s, purpose]) => ({ src, sizes: `${s}x${s}`, type: 'image/png', purpose })) }), 'application/manifest+json; charset=utf-8'); return cx.res;
+});
 route('GET /', { pub: 1 }, (cx) => { cx.res.writeHead(302, { location: '/panel' }); cx.res.end(); return cx.res; });
 route('GET /panel', { pub: 1 }, panel);
 for (const p of ['/tv', '/radyo', '/tv/:slug', '/radyo/:slug']) route('GET ' + p, { pub: 1 }, (cx) => site(cx));
 route('GET /embed/:slug', { pub: 1 }, (cx) => { const c = CHS(cx, null, true), S = c.cfg.embed_sites.split(/[\s,]+/).filter((s) => /^[a-z0-9.*-]+$/i.test(s)); return site(cx, S.length ? "'self' " + S.flatMap((s) => [`https://${s}`, `http://${s}`]).join(' ') : '*'); });
-route('GET /favicon.ico', { pub: 1 }, (cx) => { send(cx.res, 200, fs.readFileSync(path.join(ROOT, 'web/icon.svg')), 'image/svg+xml'); return cx.res; });
+route('GET /favicon.ico', { pub: 1 }, (cx) => { const i = icon('c'); if (i) { cx.res.writeHead(302, { location: i }); cx.res.end(); return cx.res; } send(cx.res, 200, fs.readFileSync(path.join(ROOT, 'web/icon.svg')), 'image/svg+xml'); return cx.res; });

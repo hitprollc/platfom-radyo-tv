@@ -10,6 +10,7 @@ import { BACKUPS, DATA, MEDIA } from './config.js';
 import { all, now, setting, log } from './db.js';
 import { route, Err } from './http.js';
 import * as backup from './backup.js';
+import { files as makFiles } from './mak.js';
 
 const hex = (s) => crypto.createHash('sha256').update(s).digest('hex'), mac = (k, s) => crypto.createHmac('sha256', k).update(s).digest(), enc = (s) => encodeURIComponent(s).replace(/[!'()*]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase());
 /** Siyati AWS v4. */
@@ -59,7 +60,7 @@ export async function fetchTo(c, key, file) { const tmp = file + '.pati', r = aw
 // ───────────── Travay la ─────────────
 export const conf = () => { const c = setting('s3'); return c?.bucket ? c : null; }, S = { busy: '', p: 0, err: '' };
 const chg = []; export const onChange = (fn) => chg.push(fn);
-export const pre = (c) => (c.prefix ? c.prefix + '/' : ''); const localMedia = () => all(`SELECT file, thumb, CASE WHEN vod_remote<>'' THEN NULL ELSE vod_file END vod_file FROM media UNION ALL SELECT logo, NULL, NULL FROM channels UNION ALL SELECT image, file, NULL FROM (SELECT image, NULL file FROM banners UNION ALL SELECT NULL, file FROM voices UNION ALL SELECT photo, NULL FROM djs)`).flatMap((m) => [m.file, m.thumb, m.vod_file]).filter(Boolean);
+export const pre = (c) => (c.prefix ? c.prefix + '/' : ''); const localMedia = () => all(`SELECT file, thumb, CASE WHEN vod_remote<>'' THEN NULL ELSE vod_file END vod_file FROM media UNION ALL SELECT logo, NULL, NULL FROM channels UNION ALL SELECT image, file, NULL FROM (SELECT image, NULL file FROM banners UNION ALL SELECT NULL, file FROM voices UNION ALL SELECT photo, NULL FROM djs)`).flatMap((m) => [m.file, m.thumb, m.vod_file]).filter(Boolean).concat(makFiles());
 async function job(name, fn) { if (S.busy) throw new Err(409, 'Yon kopi ap fèt deja'); Object.assign(S, { busy: name, p: 0, err: '' }); try { const r = await fn(conf()); return r; } catch (e) { S.err = e.message; log('ERÈ', 'kopi', 'Kopi deyò a: ' + e.message); throw e; } finally { S.busy = ''; } }
 export const send = () => job('voye', async (c) => {
   const P = pre(c), dbs = await list(c, P + 'reglaj/'), last = backup.list()[0], keep = setting('bk_keep') || 14;

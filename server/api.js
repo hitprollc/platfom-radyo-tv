@@ -19,6 +19,7 @@ import * as retou from './retou.js';
 import * as procs from './proc.js';
 import * as backup from './backup.js';
 import * as hooks from './hooks.js';
+import { brand as brandOf, drop as dropLook } from './mak.js';
 import { reloadIcecast } from './infra.js';
 import { pass2 } from './deetap.js';
 import { onAir } from './studio.js';
@@ -94,8 +95,8 @@ for (const [name, R] of Object.entries(RES)) {
 }
 
 // ───────────── Kont ak koneksyon ─────────────
-const brand = () => ({ name: setting('brand') || 'Tanbou', tv: setting('accent_tv') || '#cf4c10', rd: setting('accent_rd') || '#1976d2', tz: TZ(), host: setting('host') || '' });
-const meOf = (u) => u && { id: u.id, name: u.name, email: u.email, admin: u.admin, must2: u.must2 };
+const brand = () => ({ ...brandOf(), host: setting('host') || '' });
+const meOf = (u) => u && { id: u.id, name: u.name, email: u.email, admin: u.admin, must2: u.must2, ui: JSON.parse(get('SELECT ui FROM users WHERE id=?', u.id)?.ui || 'null') };
 export const checkPass = (p) => need(String(p || '').length >= 10, 'Modpas la bezwen 10 karaktè omwen');
 route('GET /api/me', { pub: 1 }, (cx) => ({ setup: !get('SELECT 1 FROM users LIMIT 1'), user: meOf(userOf(cx.req)), brand: brand(), version: VERSION, rtmp: RTMP_PORT }));
 route('POST /api/setup', { pub: 1 }, async (cx) => {
@@ -123,8 +124,8 @@ route('POST /api/apikeys', { can: ['api'] }, (cx) => { const k = 'pk_' + crypto.
 route('DELETE /api/apikeys/:id', { can: ['api'], n: 'efase yon kle API' }, (cx) => { run('DELETE FROM apikeys WHERE id=? AND user_id=?', +cx.p.id, cx.user.id); });
 
 function saveTz(z) { try { new Intl.DateTimeFormat('en', { timeZone: z }); } catch { throw new Err(400, 'Zòn lè a pa egziste'); } setting('tz', z); }
-route('GET /api/settings', { admin: 1 }, () => ({ ...brand(), bk_auto: setting('bk_auto') !== false, bk_every: setting('bk_every') || 'jou', bk_keep: setting('bk_keep') || 14, stats_days: setting('stats_days') || 365 }));
-route('PATCH /api/settings', { admin: 1 }, (cx) => { const b = cx.body, col = rx(/^#[0-9a-f]{6}$/i, 'Koulè a pa bon'); if (b.name !== undefined) setting('brand', str(40, 1)(b.name)); if (b.tv) setting('accent_tv', col(b.tv)); if (b.rd) setting('accent_rd', col(b.rd)); if (b.tz) { saveTz(b.tz); for (const c of channels()) picker.replan(c.id); } if (b.host !== undefined) setting('host', rx(/^([a-z0-9.-]+(:\d+)?)?$/i, 'Mete non domèn nan sèlman, tankou live.egzanp.com')(b.host)); if (b.bk_auto !== undefined) setting('bk_auto', !!b.bk_auto); if (b.bk_every) setting('bk_every', one('jou', 'semen')(b.bk_every)); if (b.bk_keep) setting('bk_keep', int(1, 90)(b.bk_keep)); if (b.stats_days) setting('stats_days', int(30, 3650)(b.stats_days)); audit(cx, 'chanje reglaj platfòm nan'); return brand(); });
+route('GET /api/settings', { admin: 1 }, () => ({ ...brand(), look: undefined, bk_auto: setting('bk_auto') !== false, bk_every: setting('bk_every') || 'jou', bk_keep: setting('bk_keep') || 14, stats_days: setting('stats_days') || 365 }));
+route('PATCH /api/settings', { admin: 1 }, (cx) => { const b = cx.body; if (b.name !== undefined) setting('brand', str(40, 1)(b.name)); if (b.tz) { saveTz(b.tz); for (const c of channels()) picker.replan(c.id); } if (b.host !== undefined) setting('host', rx(/^([a-z0-9.-]+(:\d+)?)?$/i, 'Mete non domèn nan sèlman, tankou live.egzanp.com')(b.host)); if (b.bk_auto !== undefined) setting('bk_auto', !!b.bk_auto); if (b.bk_every) setting('bk_every', one('jou', 'semen')(b.bk_every)); if (b.bk_keep) setting('bk_keep', int(1, 90)(b.bk_keep)); if (b.stats_days) setting('stats_days', int(30, 3650)(b.stats_days)); audit(cx, 'chanje reglaj platfòm nan'); return brand(); });
 
 // ───────────── Chèn ─────────────
 const now1 = (c) => { const s = c.type === 'tv' ? tv.state(c.id) : rd.state(c.id); return { s, title: s.live ? s.live.title : s.on?.title || '', artist: s.live ? (s.live.name || tv.LABEL[s.live.slot]) : s.on?.artist || '' }; };
@@ -147,7 +148,7 @@ route('PATCH /api/ch/:ch', { can: KEYS.slice(2) }, async (cx) => {
   if (o.name || o.slug || RESTART[c.type].some((k) => k in cfg && cfg[k] !== c.cfg[k])) dirty.add(c.id);
   if (c.type === 'tv' && ('ticker' in cfg || 'name' in cfg)) tv.setText(c.id); if (c.type === 'rd') { reloadIcecast(); if ('intro_id' in cfg || 'lufs' in cfg) await welcome(c.id); if ('priv_on' in cfg || 'priv_pass' in cfg) for (const s of aud.list(c.id)) if (channel(c.id).cfg.priv_on && s.ice) rd.kickListener(s).catch(() => {}); } audit(cx, `chanje reglaj ${c.name}`, c.id, [...diff(c, o), ...diff(c.cfg, cfg)]); return { dirty: dirty.has(c.id) };
 });
-route('DELETE /api/ch/:ch', { admin: 1 }, async (cx) => { const c = CH(cx); need(cx.body.confirm === c.name, 'Ekri non an egzakteman pou konfime'); await stop(c, true); run('DELETE FROM channels WHERE id=?', c.id); fs.rmSync(path.join(MEDIA, String(c.id)), { recursive: true, force: true }); if (c.type === 'tv') { fs.rmSync(tv.dir(c), { recursive: true, force: true }); retou.drop(c.id); } else reloadIcecast(); audit(cx, `efase ${c.name}`); });
+route('DELETE /api/ch/:ch', { admin: 1 }, async (cx) => { const c = CH(cx); need(cx.body.confirm === c.name, 'Ekri non an egzakteman pou konfime'); await stop(c, true); run('DELETE FROM channels WHERE id=?', c.id); dropLook(c.id); fs.rmSync(path.join(MEDIA, String(c.id)), { recursive: true, force: true }); if (c.type === 'tv') { fs.rmSync(tv.dir(c), { recursive: true, force: true }); retou.drop(c.id); } else reloadIcecast(); audit(cx, `efase ${c.name}`); });
 route('POST /api/ch/:ch/power', { can: ['teknik'] }, async (cx) => { const c = CH(cx), a = one('on', 'off', 'restart')(cx.body.do); audit(cx, { on: 'limen', off: 'kanpe', restart: 'rekòmanse' }[a] + ' ' + c.name, c.id); if (a === 'restart') { update('channels', c.id, { enabled: 1 }); await restart(c); } else { update('channels', c.id, { enabled: a === 'on' ? 1 : 0 }); if (a === 'on') await start(channel(c.id)); else await stop(c); } });
 route('PUT /api/ch/:ch/logo', { can: ['grafik', 'reglaj'], n: 'chanje logo a', raw: 1 }, async (cx) => {
   const c = CH(cx), tmp = path.join(RUN, 'logo-' + crypto.randomBytes(6).toString('hex')); await save(cx.req, tmp, 15e6); const rel = `${c.id}/${crypto.randomBytes(8).toString('hex')}.png`; fs.mkdirSync(path.join(MEDIA, String(c.id)), { recursive: true });

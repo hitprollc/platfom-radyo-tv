@@ -89,6 +89,14 @@ Motè a se [whisper.cpp](https://github.com/ggml-org/whisper.cpp). Li travay sou
 - **Istorik ekip la:** ki moun ki chanje kisa, ak valè ki te la anvan an. Li kenbe 1 an. Modpas ak kle pa janm ekri ladan l.
 - Yon kle API gen menm dwa ak moun ki kreye l la.
 
+## Pèsonalizasyon
+
+- **Platfòm nan:** Administrasyon, Pèsonalizasyon (administratè sèlman). Logo, ikòn navigatè ak telefòn, 9 tèm plis orijinal la, koulè, lèt, lòd meni an, blòk tablodbò a, ak paj koneksyon an. Espas TV a ak espas radyo a gen chak pwòp tèm yo.
+- **Chak sit piblik:** Aparans sit la (TV) oswa Aparans paj la (radyo). Foto kouvèti, "Sou nou", lyen rezo sosyal, lòd seksyon yo, pwòp koulè, ak opsyon player a.
+- **Apèsi a** montre vrè paj la ak chanjman ou yo. Pèsonn lòt pa wè yo toutotan ou pa peze Pibliye. Bouyon an rete nan navigatè kote w ap travay la.
+- **Remete:** "Remete orijinal la" retounen aparans ki soti ak platfòm nan, epi Vèsyon kenbe 10 dènye yo.
+- **Meni m**, anba meni an: chak moun ka ranje meni ak tablodbò pa l san l pa chanje sa lòt moun wè.
+
 ## Jere l
 
 Lanse kòmand sa yo nan dosye `platfom` la.

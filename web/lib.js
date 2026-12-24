@@ -38,6 +38,12 @@ export const I = {
 export const Ic = ({ d, s = 18, w = 2 }) => html`<svg aria-hidden="true" width=${s} height=${s} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width=${w} stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d=${d} /></svg>`;
 export const Logo = ({ bg = 'var(--ac)', fg = '#fff' }) => html`<svg aria-hidden="true" width="30" height="30" viewBox="0 0 26 26" style="flex:none"><rect width="26" height="26" rx="6" fill=${bg} /><path d="M7 7.5h12M13 7.5V19M8.6 12.2a6 6 0 0 0 0 6M17.4 12.2a6 6 0 0 1 0 6" stroke=${fg} stroke-width="2" fill="none" stroke-linecap="round" /></svg>`;
 
+/** Mak platfòm nan: logo li mete a, oswa ti siy pa defo a, ak non an. fonse: logo a chita sou yon fon fonse. */
+export const Mark = ({ b, fonse, name, st = '', size = 21, bg, fg }) => { const l = b.look || {}, f = fonse ? l.logo2 || l.logo : l.logo || l.logo2; return html`${f ? html`<img class="mrk" src=${'/mak/' + f} alt=${l.noname ? name : ''} />` : html`<${Logo} bg=${bg} fg=${fg} />`}${!(f && l.noname) && html`<b class="el" style=${`font-size:${size}px;font-weight:800;letter-spacing:-.02em;${st}`}>${name}</b>`}`; };
+/** Paj la louvri kòm apèsi nan Pèsonalizasyon: li resevwa aparans lan san l pa pibliye, epi okenn bouton pa mache. */
+export const APESI = new URLSearchParams(location.search).has('apesi') && parent !== window;
+export function useApesi(on) { useEffect(() => { if (!APESI) return; document.getElementById('app').inert = true; const f = (e) => { if (e.origin === location.origin && e.source === parent && e.data?.mak) on(e.data); }; addEventListener('message', f); parent.postMessage({ makPare: 1 }, location.origin); return () => removeEventListener('message', f); }, []); }
+
 /** Jwe yon siyal HLS nan yon eleman <video>. Retounen yon fonksyon pou kanpe. o: {levels, ok, fail} kite paj la jere jwe a. */
 export function playHls(v, src, o) {
   const play = () => (o?.ok ? o.ok() : v.play().catch(() => {})); let t;

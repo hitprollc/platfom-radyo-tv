@@ -23,6 +23,7 @@ import { studio } from './studio.js';
 import { check, guestSocket, hostSocket } from './envite.js';
 import './api.js';
 import './ekip.js';
+import './mak.js';
 import './public.js';
 
 // Yon live ki te koupe paske sèvè a te etenn: nou sove sa ki te deja anrejistre a.

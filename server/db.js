@@ -70,6 +70,8 @@ ALTER TABLE users ADD COLUMN invite_exp INTEGER NOT NULL DEFAULT 0;
 CREATE TABLE istwa(id INTEGER PRIMARY KEY, t INTEGER NOT NULL, user_id INTEGER, who TEXT NOT NULL, ip TEXT NOT NULL DEFAULT '', via TEXT NOT NULL DEFAULT '', channel_id INTEGER, msg TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '');
 CREATE INDEX istwa_u ON istwa(user_id, id);
 CREATE INDEX istwa_c ON istwa(channel_id, id);
+`, `
+ALTER TABLE users ADD COLUMN ui TEXT NOT NULL DEFAULT '';
 `];
 
 const ver = db.prepare('PRAGMA user_version').get().user_version;
