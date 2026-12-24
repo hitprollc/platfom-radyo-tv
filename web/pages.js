@@ -2,6 +2,7 @@ import { html, useState, useEffect, useRef, GET, api, I, Ic, num, dec, size, mm,
 import { act, say, cp, Card, Table, Form, Drawer, Tag, Main, Sw, Seg, Bars, Kpis, Empty } from './ui.js';
 import { Console, Studio } from './studio.js';
 import { CEN } from './map.js';
+import { Captions } from './soutit.js';
 
 /** Chaje yon lis epi rafrechi l. */
 export function useData(url, every) {
@@ -93,7 +94,7 @@ function Res({ cx, url, t, addT, fs, blank, cols, x, note, empty, map = (r) => r
   ${dr && html`<${Drawer} key=${dr.id || 'n'} t=${dr.id ? 'Modifye' : addT} fs=${F} vals=${dr.v} close=${() => sd(null)} save=${async (v) => { const b = out(v); await api(dr.id ? 'PATCH' : 'POST', `${cx.base}/${url}${dr.id ? '/' + dr.id : ''}`, b); await load(); cx.poll(); after?.(); say('Sove'); }} />`}`;
 }
 const flip = (cx, url, r, load) => html`<${Sw} on=${r.enabled} dis=${cx.role < 3} label=${'Limen oswa etenn ' + r.name} set=${(v) => act(async () => { await api('PATCH', `${cx.base}/${url}/${r.id}`, { enabled: v }); load(); cx.poll(); }, v ? 'Limen' : 'Etenn')} />`;
-function Cfg({ cx, blocks }) {
+export function Cfg({ cx, blocks }) {
   const [d, load] = useData(cx.base); if (!d) return html`<p class="mu">Ap chaje…</p>`;
   return html`<div class="gd ga">${blocks.map(([t, fs]) => html`<${Form} t=${t} fs=${fs} vals=${{ ...d.cfg, cname: d.name, descr: d.descr, slug: d.slug }} save=${cx.role >= 3 && (async (v) => { const b = { cfg: {} }; for (const k in v) if (['cname', 'descr', 'slug'].includes(k)) b[k === 'cname' ? 'name' : k] = v[k]; else b.cfg[k] = v[k]; await api('PATCH', cx.base, b); await load(); await cx.reload(); return true; })} />`)}</div>`;
 }
@@ -266,4 +267,4 @@ function Param({ cx }) {
   ${cx.role === 4 && html`<${Card} t=${tv ? 'Efase chèn nan' : 'Efase estasyon an'}><p class="mu" style="margin-bottom:10px">Tout fichye, playlist ak estatistik li yo ap efase nèt. Ekri <b>${cx.ch.name}</b> pou konfime.</p><div class="r w"><input class="f" style="max-width:300px" aria-label="Non pou konfime" value=${t} onInput=${(e) => st(e.target.value)} /><button class="b dg" disabled=${t !== cx.ch.name} onClick=${async () => { if (await act(() => api('DELETE', cx.base, { confirm: t }), 'Efase')) { await cx.reload(); cx.go('chen', 0); } }}>Efase nèt</button></div><//>`}`;
 }
 
-export const PAGES = { apesi: ({ cx }) => (cx.tv ? html`<${DashTv} cx=${cx} />` : html`<${DashRd} cx=${cx} />`), chen: Chen, kalite: Kalite, live: Live, estidyo: Studio, konsol: Console, fichye: Files, playlist: Playlists, pib: ({ cx }) => html`<${Playlists} cx=${cx} ad />`, ore: Schedule, fil: Queue, rele: Relay, vod: Vod, podkas: Podcast, rezo: Social, dj: Djs, ankod: Encoder, autodj: AutoDj, player: Player, grafik: Gfx, chat: Chat, blokaj: Block, stat: Stats, kounye: Now, istorik: Hist, demann: Requests, jounal: Logs, ekip: Team, api: Api, seve: Server, backup: Backup, platfom: Platform, param: Param, _new: NewCh, _pass: Pass };
+export const PAGES = { apesi: ({ cx }) => (cx.tv ? html`<${DashTv} cx=${cx} />` : html`<${DashRd} cx=${cx} />`), chen: Chen, kalite: Kalite, live: Live, estidyo: Studio, konsol: Console, fichye: Files, playlist: Playlists, pib: ({ cx }) => html`<${Playlists} cx=${cx} ad />`, ore: Schedule, fil: Queue, rele: Relay, vod: Vod, soutit: Captions, podkas: Podcast, rezo: Social, dj: Djs, ankod: Encoder, autodj: AutoDj, player: Player, grafik: Gfx, chat: Chat, blokaj: Block, stat: Stats, kounye: Now, istorik: Hist, demann: Requests, jounal: Logs, ekip: Team, api: Api, seve: Server, backup: Backup, platfom: Platform, param: Param, _new: NewCh, _pass: Pass };

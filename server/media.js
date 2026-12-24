@@ -41,6 +41,7 @@ export const used = (chId) => get('SELECT COALESCE(SUM(size),0) b FROM media WHE
 
 let busy = false; const done = new Set();
 export const onReady = (fn) => done.add(fn);
+let vodFn = null; export const onVod = (fn) => { vodFn = fn; };
 export function kick() { if (!busy) loop(); }
 async function loop() {
   busy = true;
@@ -90,7 +91,7 @@ async function makeVod(m) {
     const p = await probe(f), cv = p.v?.codec_name === 'h264' && /^yuvj?420p$/.test(p.v.pix_fmt), ca = !p.a || p.a.codec_name === 'aac';
     const r = await exec('nice', ['-n', '15', 'ffmpeg', '-y', '-v', 'error', '-i', f, '-map', '0:v:0', '-map', '0:a:0?', ...(cv ? ['-c:v', 'copy'] : ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22', '-pix_fmt', 'yuv420p', '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2']), ...(ca ? ['-c:a', 'copy'] : ['-c:a', 'aac', '-b:a', '160k']), '-movflags', '+faststart', out]);
     if (r.code) throw new Error(r.err.trim().split('\n').at(-1) || 'konvèsyon an echwe');
-    update('media', m.id, { vod_file: rel }); log('ENFO', 'vod', `Videyo sou demann pare: ${m.title}`, m.channel_id);
+    update('media', m.id, { vod_file: rel }); log('ENFO', 'vod', `Videyo sou demann pare: ${m.title}`, m.channel_id); vodFn?.(m);
   } catch (e) { fs.rmSync(out, { force: true }); update('media', m.id, { vod: 0, error: 'VOD: ' + e.message.slice(0, 180) }); log('ERÈ', 'vod', `${m.title}: ${e.message}`, m.channel_id); }
 }
 export function resume() { run(`UPDATE media SET status='wait' WHERE status='work'`); kick(); }

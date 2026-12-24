@@ -8,7 +8,7 @@ export const DEFAULTS = {
   tv: () => ({
     fps: 30, latency: 'nomal', keymain: key(), keyback: key(), keystudio: key(), srt: false, rec: true, failwait: 3,
     maxview: 1000, diskgb: 100, bwtb: 20, logo_on: false, logo_pos: 'tr', logo_size: 12, ticker_on: false, ticker: '', name_on: false, name: '', clock_on: false,
-    pubopen: true, autoplay: true, vodopen: true, embed_sites: '', chat_on: true, chat_links: true, chat_wait: 5, chat_words: '', geo: 'none', norm: true,
+    pubopen: true, autoplay: true, vodopen: true, cc_auto: true, cc_lang: 'ht', cc_public: false, embed_sites: '', chat_on: true, chat_links: true, chat_wait: 5, chat_words: '', geo: 'none', norm: true,
   }),
   rd: () => ({
     xfade: 'entelijan', xdur: 4, autocue: true, noartist: 45, nosong: 120, norm: true, lufs: -14, comp: 'radyo', bass: 0, treble: 0,

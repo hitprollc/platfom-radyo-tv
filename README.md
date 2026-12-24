@@ -52,8 +52,19 @@ Si founisè a gen yon pare-feu pa l (AWS, Google Cloud, Oracle, Hetzner...), lou
 1. **TV:** kreye yon chèn, ale nan Fichye videyo, trennen videyo ou yo. Chèn nan kòmanse pou kont li.
 2. **Live:** paj Antre live bay sèvè a ak kle a pou OBS. Oswa itilize Estidyo videyo nan navigatè a. Bouton "Envite yon moun" bay yon lyen pou yon envite antre ak kamera li.
 3. **Radyo:** kreye yon estasyon, mete mizik nan Medya. AutoDJ a kòmanse pou kont li.
-4. **Sou telefòn:** louvri panel la oswa sit la, epi chwazi "Add to Home Screen" nan navigatè a.
-5. **Non ak koulè:** Administrasyon, Reglaj platfòm nan.
+4. **Soutit:** paj Soutit la, nan Videyo sou demann. Enstale yon modèl, epi sèvè a ekri soutit pou videyo yo ak live ki anrejistre yo. Korije yo anvan ou pibliye yo.
+5. **Sou telefòn:** louvri panel la oswa sit la, epi chwazi "Add to Home Screen" nan navigatè a.
+6. **Non ak koulè:** Administrasyon, Reglaj platfòm nan.
+
+## Soutit otomatik
+
+Motè a se [whisper.cpp](https://github.com/ggml-org/whisper.cpp). Li travay sou sèvè w la, san abònman, epi son an pa soti sou sèvè a. Li konprann kreyòl, franse, anglè ak panyòl, epi li ka tradui an anglè.
+
+- Modèl "Lejè" bezwen anviwon 1,1 GB memwa lib, "Maksimòm" anviwon 2,8 GB. Memwa sa a anplis de sa chèn yo pran.
+- Li travay youn apre lòt, ak priyorite ki pi ba a, pou live yo pa soufri. Yon videyo long ka pran plizyè èdtan sou yon ti sèvè.
+- Kreyòl gen plis erè pase franse ak anglè. Se pou sa soutit yo rete kache jiskaske ou pibliye yo.
+- Se pou videyo ak live ki anrejistre. Li pa ekri soutit pandan live la ap pase.
+- Pwosesè Intel oswa AMD a dwe gen AVX2 (prèske tout sèvè ki soti apre 2015).
 
 ## Jere l
 
@@ -67,6 +78,6 @@ Lanse kòmand sa yo nan dosye `platfom` la.
 
 ## Kijan li fèt
 
-`server/` se sèvè Node la ak motè yo. `web/` se panel la ak sit piblik yo, san okenn etap konstriksyon. Li itilize lojisyèl lib: FFmpeg, Liquidsoap, Icecast ak Nginx. Done yo nan `data/platfom.db` (SQLite) ak `data/media`.
+`server/` se sèvè Node la ak motè yo. `web/` se panel la ak sit piblik yo, san okenn etap konstriksyon. Li itilize lojisyèl lib: FFmpeg, Liquidsoap, Icecast, Nginx ak whisper.cpp. Done yo nan `data/platfom.db` (SQLite) ak `data/media`.
 
 Tès: `npm ci && npm test` (Node 22.13 oswa pi nouvo).

@@ -39,6 +39,8 @@ CREATE TABLE blocks(id INTEGER PRIMARY KEY, channel_id INTEGER NOT NULL REFERENC
 CREATE TABLE webhooks(id INTEGER PRIMARY KEY, channel_id INTEGER NOT NULL REFERENCES channels(id) ON DELETE CASCADE, name TEXT NOT NULL, url TEXT NOT NULL, events TEXT NOT NULL DEFAULT 'song,live,source', secret TEXT NOT NULL DEFAULT '', enabled INTEGER NOT NULL DEFAULT 1, last TEXT NOT NULL DEFAULT '');
 CREATE TABLE logs(id INTEGER PRIMARY KEY, t INTEGER, level TEXT, src TEXT, channel_id INTEGER, msg TEXT);
 CREATE INDEX logs_t ON logs(channel_id, id);
+`, `
+CREATE TABLE captions(id INTEGER PRIMARY KEY, media_id INTEGER NOT NULL REFERENCES media(id) ON DELETE CASCADE, src TEXT NOT NULL, lang TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'wait', error TEXT NOT NULL DEFAULT '', model TEXT NOT NULL DEFAULT '', cues TEXT NOT NULL DEFAULT '[]', pos REAL NOT NULL DEFAULT 0, public INTEGER NOT NULL DEFAULT 0, edited INTEGER NOT NULL DEFAULT 0, created INTEGER, updated INTEGER, UNIQUE(media_id, lang));
 `];
 
 const ver = db.prepare('PRAGMA user_version').get().user_version;

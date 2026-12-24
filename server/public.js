@@ -9,6 +9,7 @@ import * as aud from './audience.js';
 import * as tv from './tv.js';
 import * as rd from './radio.js';
 import * as picker from './picker.js';
+import { publicCaps, publicVtt } from './soutit.js';
 import { allowed } from './geo.js';
 
 /** Apèsi nan panel la: yon moun nan ekip la, li pa konte kòm odyans. */
@@ -43,13 +44,14 @@ route('GET /api/pub/ch/:slug', { pub: 1 }, (cx) => {
     src: tvc ? `/hls/${c.slug}/live.m3u8` : outputs(c.id).filter((o) => o.enabled).map((o) => ({ name: `${o.codec.toUpperCase()}, ${o.bitrate} kbps`, url: `/listen/${c.slug}/${o.name}` })),
     programs: picker.upcomingPrograms(c.id, 6).map((p) => ({ title: p.title, from: p.from, to: p.to, on: p.on })),
     history: tvc ? [] : all(`SELECT h.title, h.artist, h.started, h.media_id, m.thumb FROM history h LEFT JOIN media m ON m.id=h.media_id WHERE h.channel_id=? AND h.ended IS NOT NULL AND h.src<>'jingle' ORDER BY h.id DESC LIMIT 6`, c.id).map((h) => ({ title: h.title, artist: h.artist, t: h.started, thumb: rd.covers(h.thumb && { id: h.media_id, thumb: 1 }) })),
-    vods: tvc && c.cfg.vodopen ? all(`SELECT id,title,duration,created,views,thumb FROM media WHERE channel_id=? AND vod=1 AND vod_file IS NOT NULL ORDER BY created DESC LIMIT 24`, c.id).map((m) => ({ ...m, thumb: rd.covers(m), url: `/vod/${m.id}.mp4` })) : [],
+    vods: tvc && c.cfg.vodopen ? all(`SELECT id,title,duration,created,views,thumb FROM media WHERE channel_id=? AND vod=1 AND vod_file IS NOT NULL ORDER BY created DESC LIMIT 24`, c.id).map((m) => ({ ...m, thumb: rd.covers(m), url: `/vod/${m.id}.mp4`, caps: publicCaps(m.id) })) : [],
     podcasts: tvc ? [] : all(`SELECT e.id,e.title,e.descr,e.created,m.duration,m.id mid,m.thumb FROM episodes e JOIN media m ON m.id=e.media_id WHERE e.channel_id=? AND e.public=1 AND m.status='ok' ORDER BY e.id DESC LIMIT 30`, c.id).map((e) => ({ id: e.id, title: e.title, descr: e.descr, t: e.created, duration: e.duration, thumb: rd.covers(e.thumb && { id: e.mid, thumb: 1 }), url: `/podkas/${e.id}/son` })) };
 });
 route('GET /api/pub/now/:slug', { pub: 1 }, (cx) => { const c = CHS(cx); cors(cx.res); return { ...card(c), t: now() }; });
 route('GET /api/pub/thumb/:id', { pub: 1 }, (cx) => { const m = get('SELECT thumb FROM media WHERE id=?', +cx.p.id); if (!m?.thumb) throw new Err(404, 'Pa jwenn'); accel(cx.res, m.thumb, 'image/jpeg'); return cx.res; });
 route('GET /api/pub/logo/:id', { pub: 1 }, (cx) => { const c = channel(cx.p.id); if (!c?.logo) throw new Err(404, 'Pa jwenn'); accel(cx.res, c.logo, 'image/png'); return cx.res; });
 route('GET /vod/:id.mp4', { pub: 1 }, (cx) => { const m = get('SELECT * FROM media WHERE id=? AND vod=1 AND vod_file IS NOT NULL', +cx.p.id), c = m && channel(m.channel_id); if (!c || !c.cfg.vodopen || !c.cfg.pubopen) throw new Err(404, 'Pa jwenn'); guard(c, cx.ip); if (!cx.req.headers.range || /bytes=0-/.test(cx.req.headers.range)) run('UPDATE media SET views=views+1 WHERE id=?', m.id); accel(cx.res, m.vod_file, 'video/mp4'); return cx.res; });
+route('GET /vod/:id/:lang.vtt', { pub: 1 }, (cx) => { const m = get('SELECT channel_id FROM media WHERE id=? AND vod=1', +cx.p.id), c = m && channel(m.channel_id), t = c?.cfg.vodopen && c.cfg.pubopen && publicVtt(+cx.p.id, cx.p.lang); if (!t) throw new Err(404, 'Pa jwenn'); guard(c, cx.ip); send(cx.res, 200, t, 'text/vtt; charset=utf-8'); return cx.res; });
 
 // Chat
 const recent = new Map();
