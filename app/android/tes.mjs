@@ -32,24 +32,37 @@ const F = ui().filter((z) => z.c.endsWith('EditText')); if (F.length !== 2) thro
 await see(/Vérifier le serveur|Verifye sèvè a|Check the server/, 30000); const want = sh('sudo', 'openssl', 'x509', '-in', 'data/tls/cert.pem', '-noout', '-fingerprint', '-sha256').split('=')[1].replace(/[:\s]/g, ''); if (!ui().map((z) => z.t.replace(/\s/g, '')).join('').includes(want)) throw new Error('anprent lan pa menm'); shot('anprent'); ok('anprent sètifika a se vrè a');
 await tap(/C.est la même|Se menm nan|It matches/); await see(/Rasin FM|Tanbou FM/, 20000); await nap(2500); shot('chèn'); ok('konekte ak IP, HTTPS, san domèn');
 
+let r1, r2; const bad = [], open = async () => { S('am force-stop ' + PKG); S(`am start -W -n ${PKG}/.Paj`); await nap(4000); }, part = async (name, f) => { try { await f(); } catch (e) { bad.push(name); console.log('✗', name + ':', e.message); hide(); await open(); } };
+
 // ── Koute ak gade: sèvè a menm konte moun yo ──
-const listen = async (c) => { for (let i = 0; i < 20; i++) { if ((await api('GET', `/channels/${c.id}/live`)).viewers > 0) return true; await nap(1000); } return false; };
-await tap(new RegExp('^' + rd.name)); await tap(/Écouter la radio|Koute radyo|Listen to/); const r1 = await listen(rd); shot('radyo'); console.log(r1 ? '✓' : '✗', 'radyo a jwe nan app la'); S('input keyevent 4'); await see(new RegExp('^' + tv.name));
-await tap(new RegExp('^' + tv.name)); await tap(/Regarder le signal|Gade siyal|Watch the/); const r2 = await listen(tv); await nap(3000); shot('tv'); console.log(r2 ? '✓' : '✗', 'TV a jwe nan app la'); S('input keyevent 4'); await see(/^(Serveur|Sèvè|Server)$/); await tap(/^(Serveur|Sèvè|Server)$/); await see(/Processeur|Pwosesè|Processor/); shot('sèvè');
+await part('koute ak gade', async () => {
+  const listen = async (c) => { for (let i = 0; i < 20; i++) { if ((await api('GET', `/channels/${c.id}/live`)).viewers > 0) return true; await nap(1000); } return false; };
+  await tap(new RegExp('^(\\S )?' + rd.name)); await tap(/Écouter la radio|Koute radyo|Listen to/); r1 = await listen(rd); shot('radyo'); console.log(r1 ? '✓' : '✗', 'radyo a jwe nan app la'); S('input keyevent 4'); await see(new RegExp('^(\\S )?' + tv.name));
+  await tap(new RegExp('^(\\S )?' + tv.name)); await tap(/Regarder le signal|Gade siyal|Watch the/); r2 = await listen(tv); await nap(3000); shot('tv'); console.log(r2 ? '✓' : '✗', 'TV a jwe nan app la'); S('input keyevent 4'); await see(/^(Serveur|Sèvè|Server)$/); await tap(/^(Serveur|Sèvè|Server)$/); await see(/Processeur|Pwosesè|Processor/); shot('sèvè');
+});
 
 // ── Alèt touswit: motè radyo a tonbe pandan app la fèmen ──
-S('input keyevent 4'); await tap(/Réglages de l.app|Reglaj app la|App settings/); await tap(/Tout de suite|Touswit|Right away/); await nap(2500); shot('reglaj'); S('input keyevent 3'); await nap(4000);
-if (!S(`dumpsys activity services ${PKG}`).includes('isForeground=true')) throw new Error('siveyans lan pa mache'); ok('siveyans lan ap mache');
-sh('sudo', 'docker', 'compose', 'exec', '-T', 'app', 'node', '-e', "for(const d of require('fs').readdirSync('/proc'))if(/^\\d+$/.test(d))try{if(require('fs').readFileSync('/proc/'+d+'/comm','utf8').startsWith('liquidsoap'))process.kill(+d,9)}catch{}");
-await shade(/La chaîne est tombée|Chèn nan tonbe|Channel went down|fonctionne à nouveau|mache ankò|back on air/); hide(); ok('alèt la rive lè chèn nan tonbe');
+await part('alèt touswit', async () => {
+  await open(); await tap(/Réglages de l.app|Reglaj app la|App settings/); await tap(/Tout de suite|Touswit|Right away/); await nap(2500); shot('reglaj'); S('input keyevent 3'); await nap(4000);
+  if (!S(`dumpsys activity services ${PKG}`).includes('isForeground=true')) throw new Error('siveyans lan pa mache'); ok('siveyans lan ap mache');
+  sh('sudo', 'docker', 'compose', 'exec', '-T', 'app', 'node', '-e', "for(const d of require('fs').readdirSync('/proc'))if(/^\\d+$/.test(d))try{if(require('fs').readFileSync('/proc/'+d+'/comm','utf8').startsWith('liquidsoap'))process.kill(+d,9)}catch{}");
+  await shade(/La chaîne est tombée|Chèn nan tonbe|Channel went down|fonctionne à nouveau|mache ankò|back on air/); hide(); ok('alèt la rive lè chèn nan tonbe');
+});
 
 // ── Bouton Relanse a: yon moun kanpe chèn nan, epi w relanse l depi notifikasyon an ──
-await api('POST', `/channels/${rd.id}/power`, { do: 'off' }); await shade(/La chaîne est arrêtée|Chèn nan kanpe|Channel is off|Channel stopped/); let b = ui().find((z) => /^(Relancer|Relanse|Restart)$/i.test(z.t)); if (!b) { const e = await see(/La chaîne est arrêtée|Chèn nan kanpe|Channel is off/); S(`input swipe ${e.x} ${e.y} ${e.x} ${e.y + 500} 300`); await nap(1000); b = await see(/^(Relancer|Relanse|Restart)$/i); }
-S(`input tap ${b.x} ${b.y}`); let on = false; for (let i = 0; i < 25 && !on; i++) { on = (await api('GET', '/channels')).find((c) => c.id === rd.id).status !== 'off'; await nap(1000); } hide(); if (!on) throw new Error('bouton Relanse a pa mache'); ok('bouton Relanse a relanse chèn nan');
+await part('bouton Relanse a', async () => {
+  await api('POST', `/channels/${rd.id}/power`, { do: 'off' }); await shade(/La chaîne est arrêtée|Chèn nan kanpe|Channel is off|Channel stopped/); let b = ui().find((z) => /^(Relancer|Relanse|Restart)$/i.test(z.t)); if (!b) { const e = await see(/La chaîne est arrêtée|Chèn nan kanpe|Channel is off/); S(`input swipe ${e.x} ${e.y} ${e.x} ${e.y + 500} 300`); await nap(1000); b = await see(/^(Relancer|Relanse|Restart)$/i); }
+  S(`input tap ${b.x} ${b.y}`); let on = false; for (let i = 0; i < 25 && !on; i++) { on = (await api('GET', '/channels')).find((c) => c.id === rd.id).status !== 'off'; await nap(1000); } hide(); if (!on) throw new Error('bouton Relanse a pa mache'); ok('bouton Relanse a relanse chèn nan');
+});
 
 // ── Sèvè a etenn nèt ──
-sh('sudo', 'docker', 'compose', 'stop', 'web'); await shade(/Le serveur ne répond pas|Sèvè a pa reponn|not responding/, 180000); hide(); sh('sudo', 'docker', 'compose', 'start', 'web'); ok('alèt la rive lè sèvè a pa reponn');
+await part('sèvè a etenn', async () => {
+  sh('sudo', 'docker', 'compose', 'stop', 'web'); await shade(/Le serveur ne répond pas|Sèvè a pa reponn|not responding/, 180000); hide(); sh('sudo', 'docker', 'compose', 'start', 'web'); ok('alèt la rive lè sèvè a pa reponn');
+});
 
 // ── Kle a pa janm klè sou disk telefòn nan ──
-adb('root'); await nap(3000); const raw = S(`cat /data/data/${PKG}/shared_prefs/*.xml; grep -rl ${key} /data/data/${PKG} || true`); if (raw.includes(key) || /\/data\/data\/.*\n/.test(raw.split('</map>').at(-1))) throw new Error('kle a klè sou disk la: ' + raw.slice(-300)); ok('kle a chifre sou telefòn nan');
-const crash = S(`logcat -d -b crash | grep ${PKG} | head -20 || true`); if (crash.trim()) throw new Error(crash); ok('pa gen okenn fèmen sanzatann'); if (!r1 || !r2) throw new Error('yon siyal pa jwe');
+await part('kle a chifre', async () => {
+  adb('root'); await nap(3000); const raw = S(`cat /data/data/${PKG}/shared_prefs/*.xml; grep -rl ${key} /data/data/${PKG} || true`); if (raw.includes(key) || /\/data\/data\/.*\n/.test(raw.split('</map>').at(-1))) throw new Error('kle a klè sou disk la: ' + raw.slice(-300)); ok('kle a chifre sou telefòn nan');
+  const crash = S(`logcat -d -b crash | grep ${PKG} | head -20 || true`); if (crash.trim()) throw new Error(crash); ok('pa gen okenn fèmen sanzatann');
+});
+if (!r1 || !r2) bad.push('siyal'); if (bad.length) { console.log('Pa pase:', bad.join(', ')); process.exit(1); }
