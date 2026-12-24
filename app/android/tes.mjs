@@ -14,6 +14,9 @@ const see = async (re, ms = 30000) => { const end = Date.now() + ms; let L; do {
 const tap = async (re, ms) => { const e = await see(re, ms); S(`input tap ${e.x} ${e.y}`); await nap(900); }, ok = (x) => console.log('✓', x);
 const shade = async (re, ms = 40000) => { S('cmd statusbar expand-notifications'); try { return await see(re, ms); } finally { shot('notifikasyon'); } }, hide = () => S('cmd statusbar collapse');
 
+/** Ekri nan yon chan pa ti moso: yon telefòn similye ki lant pèdi lèt, kidonk nou verifye epi nou rekòmanse si sa nesesè. */
+const write = async (i, text) => { const box = () => ui().filter((z) => z.c.endsWith('EditText'))[i]; for (let n = 0; n < 4; n++) { const f = box(); S(`input tap ${f.x} ${f.y}`); await nap(1500); S('input keyevent 123'); if (n) S('input keyevent ' + Array(80).fill(67).join(' ')); for (const part of text.match(/.{1,5}/g)) { S(`input text '${part}'`); await nap(350); } await nap(1200); if (box()?.t.length === text.length) return; } throw new Error(`chan ${i}: ${box()?.t}`); };
+
 // ── Yon platfòm ak yon radyo ki gen mizik, epi yon TV ──
 const ck = (await J('POST', '/api/setup', { code: SETUP, name: 'Admin', email: 'admin@example.com', pass: 'yonlongmodpas', brand: 'Tanbou' })).ck.split(';')[0], C = { cookie: ck };
 const key = (await J('POST', '/api/apikeys', { name: 'tès', perms: ['sistem'], danger: true }, C)).key, K = { authorization: 'Bearer ' + key }, api = (m, u, b) => J(m, '/api/v1' + u, b, K);
@@ -25,7 +28,7 @@ for (let i = 0; i < 60; i++) { L = await api('GET', '/channels'); if (L.every((c
 // ── App la: enstale, louvri, konekte ak IP epi verifye anprent lan ──
 adb('install', '-r', '-g', 'app/android/out/admin.apk'); S(`cmd locale set-app-locales ${PKG} --locales fr-FR || true`); S('logcat -c'); S(`am start -W -n ${PKG}/.Paj`); await nap(4000); ok('app la louvri');
 const fr = await see(/Ajouter un serveur|Ajoute yon sèvè|Add a server/, 60000); shot('akèy'); S(`input tap ${fr.x} ${fr.y}`); await see(/^(Connecter|Se connecter|Konekte|Connect|Sign in|Log in)$/);
-const F = ui().filter((z) => z.c.endsWith('EditText')); if (F.length !== 2) throw new Error('2 chan: ' + JSON.stringify(F)); S(`input tap ${F[0].x} ${F[0].y}`); await nap(1500); S('input text 10.0.2.2:8443'); S('input keyevent 61'); await nap(500); S(`input text ${key}`); await nap(500); S('input keyevent 66');
+const F = ui().filter((z) => z.c.endsWith('EditText')); if (F.length !== 2) throw new Error('2 chan: ' + JSON.stringify(F)); await write(0, '10.0.2.2:8443'); await write(1, key); S('input keyevent 66');
 await see(/Vérifier le serveur|Verifye sèvè a|Check the server/, 30000); const want = sh('sudo', 'openssl', 'x509', '-in', 'data/tls/cert.pem', '-noout', '-fingerprint', '-sha256').split('=')[1].replace(/[:\s]/g, ''); if (!ui().map((z) => z.t.replace(/\s/g, '')).join('').includes(want)) throw new Error('anprent lan pa menm'); shot('anprent'); ok('anprent sètifika a se vrè a');
 await tap(/C.est la même|Se menm nan|It matches/); await see(/Rasin FM|Tanbou FM/, 20000); await nap(2500); shot('chèn'); ok('konekte ak IP, HTTPS, san domèn');
 
