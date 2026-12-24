@@ -38,7 +38,7 @@ grep -q '^TURN_SECRET=' .env || printf 'TURN_SECRET=%s\n' "$(od -An -tx1 -N24 /d
 if grep -q '^TURN_IP=' .env; then sed -i "s/^TURN_IP=.*/TURN_IP=$ip/" .env; else echo "TURN_IP=$ip" >> .env; fi
 . ./.env
 
-mkdir -p data data-caddy; chown 1000:1000 data
+mkdir -p data data-caddy; find data ! -user 1000 -exec chown -h 1000:1000 {} + # done ki soti sou yon lòt sèvè gen dwa pou yon lòt moun
 if command -v ufw >/dev/null && ufw status | grep -q 'Status: active'; then
   say "M ap louvri pò yo nan pare-feu a"
   for p in 80/tcp 443 1935/tcp 8100:8119/tcp 9000:9019/udp 3478 49160:49200/udp; do ufw allow "$p" >/dev/null; done

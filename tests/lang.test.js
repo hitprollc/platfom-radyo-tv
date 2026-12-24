@@ -6,7 +6,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { parse } from 'acorn';
 
-process.env.DATA ||= fs.mkdtempSync(path.join(os.tmpdir(), 'lang-'));
+process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'lang-'));
 const { DICT, accept, choose, fields, mod, ours, tr } = await import('../server/lang.js'), { scan, translate } = await import('../server/tradui.js');
 const WEB = new URL('../web/', import.meta.url), files = fs.readdirSync(WEB).filter((f) => f.endsWith('.js')), L = ['fr', 'en', 'es'];
 const PH = (s) => (s.match(/\{\d+\}/g) || []).sort().join(), same = new Set(JSON.parse(fs.readFileSync(new URL('lang-menm.json', import.meta.url), 'utf8')));
