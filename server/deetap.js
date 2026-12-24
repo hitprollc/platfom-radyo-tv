@@ -20,16 +20,16 @@ export const off = (id) => update('users', id, { totp: '', totp_last: 0, totp_co
 
 const wait = new Map(), me = (cx) => get('SELECT * FROM users WHERE id=?', cx.user.id);
 const own = async (cx, u) => { limit('pw' + u.id, 10, 600); if (!(await verify(String(cx.body.pass || ''), u.pass))) throw new Err(400, 'Modpas la pa bon'); };
-route('GET /api/me/2etap', {}, (cx) => { const u = me(cx); return { on: !!u.totp, left: JSON.parse(u.totp_codes).length }; });
-route('POST /api/me/2etap', {}, async (cx) => {
+route('GET /api/me/2etap', { me: 1 }, (cx) => { const u = me(cx); return { on: !!u.totp, need: cx.user.need2, left: JSON.parse(u.totp_codes).length }; });
+route('POST /api/me/2etap', { me: 1, n: 0 }, async (cx) => {
   const u = me(cx); await own(cx, u); if (u.totp) throw new Err(409, 'Li deja limen'); const s = b32(crypto.randomBytes(20)), n = setting('brand') || 'Tanbou'; wait.set(u.id, { s, t: Date.now() });
   const q = qr(0, 'M'); q.addData(`otpauth://totp/${encodeURIComponent(n)}:${encodeURIComponent(u.email)}?secret=${s}&issuer=${encodeURIComponent(n)}`); q.make(); return { secret: s, qr: 'data:image/svg+xml;base64,' + Buffer.from(q.createSvgTag({ cellSize: 4, margin: 16, scalable: true })).toString('base64') };
 });
-route('POST /api/me/2etap/konfime', {}, (cx) => {
+route('POST /api/me/2etap/konfime', { me: 1, n: 'limen koneksyon an 2 etap' }, (cx) => {
   const u = me(cx), w = wait.get(u.id); limit('de' + u.id, 8, 600); if (!w || Date.now() - w.t > 900e3) throw new Err(409, 'Tan an pase. Rekòmanse.'); const k = match(w.s, String(cx.body.code || '').replace(/\D/g, '')); if (!k) throw new Err(400, 'Kòd la pa bon. Verifye lè telefòn ou.');
   const C = Array.from({ length: 8 }, () => b32(crypto.randomBytes(7)).slice(0, 10)); update('users', u.id, { totp: w.s, totp_last: k, totp_codes: JSON.stringify(C.map(sha)) }); wait.delete(u.id); log('ENFO', 'itilizatè', `${u.name} limen koneksyon an 2 etap`); return { codes: C.map((c) => c.slice(0, 5) + '-' + c.slice(5)) };
 });
-route('POST /api/me/2etap/etenn', {}, async (cx) => { const u = me(cx); await own(cx, u); off(u.id); log('AVÈTI', 'itilizatè', `${u.name} etenn koneksyon an 2 etap`); });
+route('POST /api/me/2etap/etenn', { me: 1, n: 'etenn koneksyon an 2 etap' }, async (cx) => { const u = me(cx); await own(cx, u); if (cx.user.need2) throw new Err(403, 'Wòl ou mande koneksyon an 2 etap. Ou pa ka etenn li.'); off(u.id); log('AVÈTI', 'itilizatè', `${u.name} etenn koneksyon an 2 etap`); });
 
 // Si yon administratè pèdi telefòn li ak kòd sekou li yo: docker compose exec app node server/deetap.js imèl@egzanp.com
 if (process.argv[1]?.endsWith('deetap.js')) { const r = run(`UPDATE users SET totp='', totp_last=0, totp_codes='[]' WHERE email=?`, String(process.argv[2] || '').toLowerCase()); console.log(r.changes ? 'Koneksyon an 2 etap etenn pou kont sa a.' : 'Nou pa jwenn imèl sa a.'); process.exit(r.changes ? 0 : 1); }

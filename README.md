@@ -81,6 +81,14 @@ Motè a se [whisper.cpp](https://github.com/ggml-org/whisper.cpp). Li travay sou
 - Se pou videyo ak live ki anrejistre. Li pa ekri soutit pandan live la ap pase.
 - Pwosesè Intel oswa AMD a dwe gen AVX2 (prèske tout sèvè ki soti apre 2015).
 
+## Ekip la: moun ak wòl
+
+- **Envite yon moun:** Itilizatè ak wòl, Envite yon moun. Chwazi yon wòl pou chak chèn, epi voye lyen an ba li. Lyen an bon 7 jou, yon sèl fwa, epi se moun nan ki chwazi modpas li.
+- **Wòl:** 9 wòl tou pare (Administratè, Jesyonè, Animatè, Li sèlman, Jounalis, Teknisyen, Responsab piblisite, Moderatè chat, Kontab). Ou ka kopye youn oswa kreye pa ou, dwa pa dwa. Yon chanjman pran efè touswit.
+- **Sekirite:** yon wòl ka mande koneksyon an 2 etap, yon aksè ka fini nan yon dat, epi ou ka dekonekte yon moun tout kote. Si li te an dirèk nan estidyo a, live la fèmen.
+- **Istorik ekip la:** ki moun ki chanje kisa, ak valè ki te la anvan an. Li kenbe 1 an. Modpas ak kle pa janm ekri ladan l.
+- Yon kle API gen menm dwa ak moun ki kreye l la.
+
 ## Jere l
 
 Lanse kòmand sa yo nan dosye `platfom` la.

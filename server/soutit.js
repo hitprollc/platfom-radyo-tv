@@ -126,8 +126,8 @@ export async function download(id, base = HOST) {
 const cores = os.availableParallelism(), ramGb = os.totalmem() / 2 ** 30;
 const engine = () => ({ active: active() || null, loading: dl.id, p: dl.p, err: dl.err, cores, ram: ramGb, models: Object.entries(MODELS).map(([id, m]) => ({ id, mb: m.mb, ram: m.ram, tr: !m.noTr, on: has(id) })) });
 const mod = (cx) => { if (!Object.hasOwn(MODELS, cx.p.id)) throw new Err(404, 'Modèl sa a pa egziste'); return cx.p.id; };
-route('POST /api/soutit/model/:id', { role: 'admin' }, (cx) => { const id = mod(cx); if (has(id)) { setting('cc_model', id); kick(); return; } if (dl.id) throw new Err(409, 'Yon modèl ap telechaje deja'); download(id); });
-route('DELETE /api/soutit/model/:id', { role: 'admin' }, (cx) => { const id = mod(cx); if (cur && active() === id) throw new Err(409, 'Modèl la ap travay kounye a'); fs.rmSync(mfile(id), { force: true }); });
+route('POST /api/soutit/model/:id', { admin: 1, n: 'enstale yon modèl soutit' }, (cx) => { const id = mod(cx); if (has(id)) { setting('cc_model', id); kick(); return; } if (dl.id) throw new Err(409, 'Yon modèl ap telechaje deja'); download(id); });
+route('DELETE /api/soutit/model/:id', { admin: 1, n: 'efase yon modèl soutit' }, (cx) => { const id = mod(cx); if (cur && active() === id) throw new Err(409, 'Modèl la ap travay kounye a'); fs.rmSync(mfile(id), { force: true }); });
 
 // ───────────── API ─────────────
 const CH = (cx) => { const c = channel(cx.p.ch); if (c?.type !== 'tv') throw new Err(404, 'Chèn sa a pa egziste'); return c; };
@@ -135,20 +135,20 @@ const V = (c, id) => { const m = get('SELECT * FROM media WHERE id=? AND channel
 import { jump } from './vodlwen.js';
 const CAP = (cx) => { const r = get('SELECT s.*, m.title, m.duration, m.vod_file, m.vod_remote FROM captions s JOIN media m ON m.id=s.media_id WHERE s.id=? AND m.channel_id=?', +cx.p.id, CH(cx).id); if (!r) throw new Err(404, 'Soutit sa a pa egziste ankò'); return r; };
 const lang = (v) => { if (!Object.hasOwn(LANGS, v)) throw new Err(400, 'Chwazi yon lang'); return v; };
-route('GET /api/ch/:ch/captions', {}, (cx) => {
+route('GET /api/ch/:ch/captions', { see: ['vod'] }, (cx) => {
   const c = CH(cx), by = {}; for (const s of all(`SELECT s.id, s.media_id, s.src, s.lang, s.status, s.error, s.public, s.edited, s.pos, json_array_length(s.cues) n FROM captions s JOIN media m ON m.id=s.media_id WHERE m.channel_id=? ORDER BY s.id`, c.id)) (by[s.media_id] ||= []).push({ ...s, p: s.status === 'work' && cur?.id === s.id ? cur.p : 0 });
   return { engine: engine(), items: all('SELECT id, title, duration, thumb, created, has_audio, vod_file IS NOT NULL ready FROM media WHERE channel_id=? AND vod=1 ORDER BY id DESC', c.id).map((m) => ({ ...m, thumb: covers(m), caps: by[m.id] || [] })) };
 });
-route('POST /api/ch/:ch/captions', { role: 'manager' }, (cx) => {
+route('POST /api/ch/:ch/captions', { can: ['vod'], n: 'mande soutit' }, (cx) => {
   const c = CH(cx), m = V(c, cx.body.media), l = lang(cx.body.lang); if (!active()) throw new Err(409, 'Enstale yon modèl anvan'); if (!m.has_audio) throw new Err(400, 'Videyo sa a pa gen son');
   if (cx.body.en && l !== 'en' && MODELS[active()].noTr) throw new Err(400, 'Modèl ki aktif la pa ka tradui an anglè'); ask(m.id, l); if (cx.body.en && l !== 'en') ask(m.id, l, 'en');
 });
-route('POST /api/ch/:ch/captions/import', { role: 'manager' }, (cx) => { const m = V(CH(cx), cx.body.media), l = lang(cx.body.lang), L = parse(cx.body.text || ''); if (!L.length) throw new Err(400, 'Nou pa jwenn soutit nan fichye a. Li dwe SRT oswa VTT.'); const o = get('SELECT id FROM captions WHERE media_id=? AND lang=?', m.id, l); if (o) drop(o.id); return { id: insert('captions', { media_id: m.id, src: l, lang: l, status: 'ok', cues: JSON.stringify(L), pos: m.duration, edited: 1, created: now(), updated: now() }), n: L.length }; });
-route('GET /api/ch/:ch/captions/:id', {}, (cx) => { const { vod_file, vod_remote: _, ...r } = CAP(cx); return { ...r, ready: !!vod_file, cues: JSON.parse(r.cues) }; });
-route('PATCH /api/ch/:ch/captions/:id', { role: 'manager' }, (cx) => { const r = CAP(cx), b = cx.body, o = { updated: now() }; if (r.status !== 'ok') throw new Err(409, 'Soutit sa a poko pare'); if (b.cues !== undefined) { o.cues = JSON.stringify(check(b.cues)); o.edited = 1; } if (b.public !== undefined) o.public = b.public ? 1 : 0; update('captions', r.id, o); });
-route('DELETE /api/ch/:ch/captions/:id', { role: 'manager' }, (cx) => { drop(CAP(cx).id); });
-route('GET /api/ch/:ch/captions/:id/video', {}, (cx) => { const r = CAP(cx); if (!r.vod_file) throw new Err(404, 'Videyo a poko pare'); if (!jump(cx.res, r)) accel(cx.res, r.vod_file, 'video/mp4'); return cx.res; });
-route('GET /api/ch/:ch/captions/:id/file', {}, (cx) => { const r = CAP(cx), f = cx.q.get('f') === 'vtt' ? 'vtt' : 'srt', L = JSON.parse(r.cues); cx.res.setHeader('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(`${r.title}.${r.lang}.${f}`)}`); send(cx.res, 200, f === 'vtt' ? toVtt(L) : toSrt(L), f === 'vtt' ? 'text/vtt; charset=utf-8' : 'application/x-subrip; charset=utf-8'); return cx.res; });
+route('POST /api/ch/:ch/captions/import', { can: ['vod'], n: 'mete yon fichye soutit' }, (cx) => { const m = V(CH(cx), cx.body.media), l = lang(cx.body.lang), L = parse(cx.body.text || ''); if (!L.length) throw new Err(400, 'Nou pa jwenn soutit nan fichye a. Li dwe SRT oswa VTT.'); const o = get('SELECT id FROM captions WHERE media_id=? AND lang=?', m.id, l); if (o) drop(o.id); return { id: insert('captions', { media_id: m.id, src: l, lang: l, status: 'ok', cues: JSON.stringify(L), pos: m.duration, edited: 1, created: now(), updated: now() }), n: L.length }; });
+route('GET /api/ch/:ch/captions/:id', { see: ['vod'] }, (cx) => { const { vod_file, vod_remote: _, ...r } = CAP(cx); return { ...r, ready: !!vod_file, cues: JSON.parse(r.cues) }; });
+route('PATCH /api/ch/:ch/captions/:id', { can: ['vod'], n: 'korije yon soutit' }, (cx) => { const r = CAP(cx), b = cx.body, o = { updated: now() }; if (r.status !== 'ok') throw new Err(409, 'Soutit sa a poko pare'); if (b.cues !== undefined) { o.cues = JSON.stringify(check(b.cues)); o.edited = 1; } if (b.public !== undefined) o.public = b.public ? 1 : 0; update('captions', r.id, o); });
+route('DELETE /api/ch/:ch/captions/:id', { can: ['vod'], n: 'efase yon soutit' }, (cx) => { drop(CAP(cx).id); });
+route('GET /api/ch/:ch/captions/:id/video', { see: ['vod'] }, (cx) => { const r = CAP(cx); if (!r.vod_file) throw new Err(404, 'Videyo a poko pare'); if (!jump(cx.res, r)) accel(cx.res, r.vod_file, 'video/mp4'); return cx.res; });
+route('GET /api/ch/:ch/captions/:id/file', { see: ['vod'] }, (cx) => { const r = CAP(cx), f = cx.q.get('f') === 'vtt' ? 'vtt' : 'srt', L = JSON.parse(r.cues); cx.res.setHeader('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(`${r.title}.${r.lang}.${f}`)}`); send(cx.res, 200, f === 'vtt' ? toVtt(L) : toSrt(L), f === 'vtt' ? 'text/vtt; charset=utf-8' : 'application/x-subrip; charset=utf-8'); return cx.res; });
 
 /** Pou player piblik la. */
 export const publicCaps = (mid) => all(`SELECT lang, updated FROM captions WHERE media_id=? AND status='ok' AND public=1 ORDER BY id`, mid).map((s) => ({ lang: s.lang, name: LANGS[s.lang], url: `/vod/${mid}/${s.lang}.vtt?v=${s.updated}` }));

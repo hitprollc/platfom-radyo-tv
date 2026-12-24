@@ -57,6 +57,19 @@ ALTER TABLE djs ADD COLUMN bio TEXT NOT NULL DEFAULT '';
 ALTER TABLE media ADD COLUMN lyrics TEXT NOT NULL DEFAULT '';
 `, `
 ALTER TABLE media ADD COLUMN vod_remote TEXT NOT NULL DEFAULT '';
+`, `
+CREATE TABLE roles(id TEXT PRIMARY KEY, name TEXT NOT NULL, descr TEXT NOT NULL DEFAULT '', perms TEXT NOT NULL DEFAULT '[]', two INTEGER NOT NULL DEFAULT 0, sys INTEGER NOT NULL DEFAULT 0);
+INSERT INTO roles VALUES('admin','Administratè','Tout bagay: chèn, itilizatè, kopi sekou, sèvè.','[]',0,1),('manager','Jesyonè','Tout reglaj chèn nan.','["gade","rapo","live","fil","grafik","kominote","medya","playlist","pib","vod","sosyal","dj","blokaj","teknik","api","reglaj"]',0,1),('dj','Animatè','Estidyo, fil la, demann ak chat, san chanje reglaj.','["gade","rapo","live","fil","kominote"]',0,1),('viewer','Li sèlman','Gade tablodbò a, reglaj yo ak rapò yo.','["gade","rapo"]',0,1),('jounalis','Jounalis','Ale an dirèk, bann nouvèl, videyo ak soutit.','["live","grafik","medya","vod","kominote"]',0,0),('teknisyen','Teknisyen','Kenbe siyal la sou antèn: kalite, kle, relè, rezo sosyal.','["gade","rapo","teknik","sosyal"]',0,0),('piblisite','Responsab piblisite','Piblisite, sponsò ak rapò pou kliyan yo.','["pib","medya","rapo"]',0,0),('moderate','Moderatè chat','Chat, demann, mesaj koutè ak blokaj.','["kominote","blokaj"]',0,0),('kontab','Kontab','Rapò ak estatistik sèlman.','["rapo"]',0,0);
+CREATE TABLE access(user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, channel_id INTEGER NOT NULL REFERENCES channels(id) ON DELETE CASCADE, role TEXT NOT NULL REFERENCES roles(id), PRIMARY KEY(user_id, channel_id)) WITHOUT ROWID;
+INSERT OR IGNORE INTO access SELECT u.id, j.value, u.role FROM users u, json_each(u.channels) j WHERE u.role IN ('manager','dj','viewer') AND j.value IN (SELECT id FROM channels);
+UPDATE users SET role='staff' WHERE role<>'admin';
+ALTER TABLE users DROP COLUMN channels;
+ALTER TABLE users ADD COLUMN until TEXT NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN invite TEXT NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN invite_exp INTEGER NOT NULL DEFAULT 0;
+CREATE TABLE istwa(id INTEGER PRIMARY KEY, t INTEGER NOT NULL, user_id INTEGER, who TEXT NOT NULL, ip TEXT NOT NULL DEFAULT '', via TEXT NOT NULL DEFAULT '', channel_id INTEGER, msg TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '');
+CREATE INDEX istwa_u ON istwa(user_id, id);
+CREATE INDEX istwa_c ON istwa(channel_id, id);
 `];
 
 const ver = db.prepare('PRAGMA user_version').get().user_version;

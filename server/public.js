@@ -16,7 +16,7 @@ import * as retou from './retou.js';
 import { allowed } from './geo.js';
 
 /** Apèsi nan panel la: yon moun nan ekip la, li pa konte kòm odyans. */
-const staff = (cx, c) => { if (!cx.q.has('p') || !c) return false; const u = userOf(cx.req); return !!u && can(u, c.id, 'viewer'); };
+const staff = (cx, c) => { if (!cx.q.has('p') || !c) return false; const u = userOf(cx.req); return !!u && can(u, c.id); };
 const CHS = (cx, type, open) => { const c = bySlug(cx.p.slug); if (!c || (type && c.type !== type) || (!c.cfg.pubopen && !staff(cx, c))) throw new Err(404, 'Chèn sa a pa egziste'); if (!open && locked(cx, c)) throw new Err(403, 'Radyo sa a prive'); return c; };
 const locked = (cx, c) => c.type === 'rd' && !rd.mayHear(c, cx.q.get('t')) && !staff(cx, c), tk = (c, s = '?') => (c.type === 'rd' && c.cfg.priv_on ? s + 't=' + rd.privKey(c) : '');
 const shut = (c) => ({ slug: c.slug, name: c.name, descr: c.descr, type: c.type, logo: c.logo ? `/api/pub/logo/${c.id}` : null, locked: true, viewers: 0, now: null });

@@ -5,13 +5,19 @@ import { Transform } from 'node:stream';
 import crypto from 'node:crypto';
 import { get, run, now } from './db.js';
 import { sha } from './crypt.js';
+import { can, person, record } from './dwa.js';
 
 export class Err extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 const routes = [];
-/** route('GET /api/ch/:id/live', opsyon, fn). opts.pub: san koneksyon. opts.role: wòl minimòm. */
-export function route(def, opts, fn) { const [m, p] = def.split(' '); routes.push({ m, re: new RegExp('^' + p.replace(/\./g, '\\.').replace(/:(\w+)/g, '(?<$1>[^/]+)') + '$'), opts, fn }); }
+/**
+ * route('GET /api/ch/:ch/live', opsyon, fn). Chak wout dwe di ki moun ki ka antre, sinon sèvè a pa demare:
+ * pub: tout moun. me: nenpòt moun ki konekte. admin: administratè. can: youn nan dwa sa yo. see: pou li sèlman (dwa "gade" pase tou).
+ * n: sa istorik la ekri lè fonksyon an pa ekri anyen li menm (0: pa ekri).
+ */
+export function route(def, opts, fn) {
+  if (['pub', 'me', 'admin', 'can', 'see'].filter((k) => opts[k]).length !== 1 || (opts.see && !def.startsWith('GET '))) throw new Error('Wout san dwa: ' + def); const [m, p] = def.split(' '); routes.push({ m, p, re: new RegExp('^' + p.replace(/\./g, '\\.').replace(/:(\w+)/g, '(?<$1>[^/]+)') + '$'), opts, fn }); }
+export const list = () => routes.map((r) => ({ m: r.m, p: r.p, opts: r.opts }));
 
-export const ROLES = { viewer: 1, dj: 2, manager: 3, admin: 4 };
 const buckets = new Map();
 export function limit(key, max, sec) { const t = Date.now(), b = buckets.get(key); if (!b || b.t < t) { buckets.set(key, { n: 1, t: t + sec * 1000 }); return; } if (++b.n > max) throw new Err(429, 'Twòp esè. Tann yon ti moman.'); }
 setInterval(() => { const t = Date.now(); for (const [k, b] of buckets) if (b.t < t) buckets.delete(k); }, 60000).unref();
@@ -27,8 +33,8 @@ export async function readRaw(req, file, max) { let n = 0; const lim = new Trans
 export const cookie = (req, n) => (req.headers.cookie || '').split(/;\s*/).find((c) => c.startsWith(n + '='))?.slice(n.length + 1);
 
 export function userOf(req) {
-  const h = req.headers.authorization, pub = (u) => u && u.enabled ? { id: u.id, email: u.email, name: u.name, role: u.role, channels: JSON.parse(u.channels) } : null;
-  if (h?.startsWith('Bearer ')) { const k = get('SELECT * FROM apikeys WHERE hash=?', sha(h.slice(7))); if (!k) return null; if (now() - (k.last_used || 0) > 60) run('UPDATE apikeys SET last_used=? WHERE id=?', now(), k.id); return pub(get('SELECT * FROM users WHERE id=?', k.user_id)); }
+  const h = req.headers.authorization, pub = person;
+  if (h?.startsWith('Bearer ')) { const k = get('SELECT * FROM apikeys WHERE hash=?', sha(h.slice(7))); if (!k) return null; if (now() - (k.last_used || 0) > 60) run('UPDATE apikeys SET last_used=? WHERE id=?', now(), k.id); return pub(get('SELECT * FROM users WHERE id=?', k.user_id), true); }
   const c = cookie(req, 'sid'); if (!c) return null; const s = get('SELECT * FROM sessions WHERE hash=? AND expires>?', sha(c), now()); return s ? pub(get('SELECT * FROM users WHERE id=?', s.user_id)) : null;
 }
 export function login(req, res, u) {
@@ -37,7 +43,11 @@ export function login(req, res, u) {
   res.setHeader('set-cookie', `sid=${t}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${days * 86400}${req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''}`);
 }
 export const ipOf = (req) => req.headers['x-real-ip'] || req.socket.remoteAddress.replace('::ffff:', '');
-export const can = (u, chId, min = 'viewer') => !!u && ROLES[u.role] >= ROLES[min] && (u.role === 'admin' || chId == null || u.channels.includes(+chId));
+export { can };
+export function gate(u, ch, o) {
+  if (o.me) return; if (u.must2) throw new Err(403, 'Wòl ou mande koneksyon an 2 etap. Limen l anvan.');
+  if (o.admin ? !u.admin : !can(u, ch, o.can || (o.see === true ? true : ['gade', ...o.see]))) throw new Err(403, 'Wòl ou pa pèmèt sa');
+}
 
 export function send(res, status, body, type) {
   if (res.headersSent) return; const s = Buffer.isBuffer(body) || typeof body === 'string' ? body : JSON.stringify(body ?? { ok: true });
@@ -56,9 +66,10 @@ export const server = http.createServer({ requestTimeout: 0, headersTimeout: 300
       cx.user = userOf(req); if (!cx.user) throw new Err(401, 'Konekte anvan');
       // Yon lòt sit pa ka voye antèt sa a: li pwoteje kont CSRF.
       if (req.method !== 'GET' && req.method !== 'HEAD' && !req.headers['x-req'] && !req.headers.authorization) throw new Err(403, 'Demann lan refize');
-      if (!can(cx.user, cx.p.ch, r.opts.role)) throw new Err(403, 'Wòl ou pa pèmèt sa');
+      gate(cx.user, cx.p.ch, r.opts);
     }
     if (['POST', 'PATCH', 'PUT', 'DELETE'].includes(req.method) && !r.opts.raw) cx.body = await readBody(req);
-    const out = await r.fn(cx); if (!res.headersSent && !res.writableEnded && out !== res) send(res, 200, out);
+    const out = await r.fn(cx); if (cx.user && req.method !== 'GET' && req.method !== 'HEAD' && !cx.noted && r.opts.n !== 0) record(cx, (r.opts.n || req.method + ' ' + url.pathname) + (cx.what ? ' ' + cx.what : ''), cx.p.ch, cx.d);
+    if (!res.headersSent && !res.writableEnded && out !== res) send(res, 200, out);
   } catch (e) { if (!e.status) console.error(e); if (!res.headersSent) { req.resume(); send(res, e.status || 500, { error: e.status ? e.message : 'Gen yon erè sou sèvè a. Gade jounal la.' }); } else res.destroy(); }
 });

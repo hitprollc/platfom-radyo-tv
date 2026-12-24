@@ -23,8 +23,8 @@ export function ice(host) {
 const hostOf = (req) => req.headers['x-forwarded-host'] || req.headers.host;
 
 const TV = (cx) => { const c = channel(cx.p.ch); if (c?.type !== 'tv') throw new Err(404, 'Pa jwenn'); return c; };
-route('POST /api/ch/:ch/invite', { role: 'dj' }, (cx) => ({ path: '/envite/' + invite(TV(cx).id) }));
-route('DELETE /api/ch/:ch/invite', { role: 'dj' }, (cx) => { const c = TV(cx); setting('envite_' + c.id, ver(c.id) + 1); for (const g of room(c.id).guests.values()) if (!g.in) g.ws.close(4001, 'Envitasyon sa a fèmen'); });
+route('POST /api/ch/:ch/invite', { can: ['live'], n: 'kreye yon lyen envite' }, (cx) => ({ path: '/envite/' + invite(TV(cx).id) }));
+route('DELETE /api/ch/:ch/invite', { can: ['live'], n: 'fèmen lyen envite yo' }, (cx) => { const c = TV(cx); setting('envite_' + c.id, ver(c.id) + 1); for (const g of room(c.id).guests.values()) if (!g.in) g.ws.close(4001, 'Envitasyon sa a fèmen'); });
 route('GET /api/pub/envite/:tok', { pub: 1 }, (cx) => { limit('envite:' + cx.ip, 60, 60); const c = check(cx.p.tok); if (!c) throw new Err(404, 'Envitasyon sa a pa bon ankò. Mande yon lòt lyen.'); return { name: c.name, brand: setting('brand') || 'Tanbou', color: setting('accent_tv') || '#cf4c10' }; });
 
 const tell = (ws, m) => { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); };

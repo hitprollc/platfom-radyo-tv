@@ -18,7 +18,7 @@ const CH = (cx) => { const c = channel(cx.p.ch); if (c?.type !== 'rd') throw new
 export async function over(c, m, boost = 0) {
   const g = Math.max(-12, Math.min(14, c.cfg.lufs + boost - (m.gain || c.cfg.lufs))); const r = await rd.ctl(c.id, 'over', `annotate:liq_amplify="${g.toFixed(2)} dB":${path.isAbsolute(m.file) ? m.file : path.join(MEDIA, m.file)}`).catch(() => null); if (!r?.ok) throw new Err(503, 'Estasyon an pa sou antèn'); rd.state(c.id).over = now();
 }
-route('POST /api/ch/:ch/over', { role: 'dj' }, async (cx) => { const c = CH(cx), m = get(`SELECT * FROM media WHERE id=? AND channel_id=? AND status='ok'`, +cx.body.media, c.id); if (!m) throw new Err(404, 'Fichye a pa egziste ankò'); if (m.duration > 90) throw new Err(400, 'Chwazi yon son ki dire mwens pase 90 segonn'); await over(c, m, 2); log('ENFO', 'siyal', `${cx.user.name} jwe ${m.title} sou chante a`, c.id); });
+route('POST /api/ch/:ch/over', { can: ['live'], n: 'jwe yon jingle sou chante a' }, async (cx) => { const c = CH(cx), m = get(`SELECT * FROM media WHERE id=? AND channel_id=? AND status='ok'`, +cx.body.media, c.id); if (!m) throw new Err(404, 'Fichye a pa egziste ankò'); if (m.duration > 90) throw new Err(400, 'Chwazi yon son ki dire mwens pase 90 segonn'); await over(c, m, 2); log('ENFO', 'siyal', `${cx.user.name} jwe ${m.title} sou chante a`, c.id); });
 
 const BIP = path.join(DATA, 'bip.wav');
 /** Senk ti bip, epi yon long ki tonbe egzakteman sou lè a. */
@@ -64,16 +64,16 @@ export function follow() {
   }
 }
 setInterval(follow, 3000).unref(); onReady(follow);
-route('GET /api/ch/:ch/folders', {}, (cx) => all(`SELECT f name, SUM(k) n FROM (SELECT folder f, 1 k FROM media WHERE channel_id=? UNION ALL SELECT folder, 0 FROM playlists WHERE channel_id=?) WHERE f<>'' GROUP BY f ORDER BY f`, +cx.p.ch, +cx.p.ch));
+route('GET /api/ch/:ch/folders', { see: ['medya', 'playlist', 'pib', 'vod', 'fil', 'live', 'kominote'] }, (cx) => all(`SELECT f name, SUM(k) n FROM (SELECT folder f, 1 k FROM media WHERE channel_id=? UNION ALL SELECT folder, 0 FROM playlists WHERE channel_id=?) WHERE f<>'' GROUP BY f ORDER BY f`, +cx.p.ch, +cx.p.ch));
 
 // ───────────── Wou lè a ─────────────
 const steps = (c, v) => { if (!Array.isArray(v) || !v.length || v.length > 60) throw new Err(400, 'Mete omwen yon etap nan wou a'); return JSON.stringify(v.map((s) => { const pl = +s.pl || 0, n = Math.round(+s.n); if (pl && !get('SELECT 1 FROM playlists WHERE id=? AND channel_id=?', pl, c.id)) throw new Err(400, 'Yon playlist nan wou a pa egziste ankò'); if (!(n >= 1 && n <= 30)) throw new Err(400, 'Chak etap ka gen 1 rive 30 tit'); return { pl, n }; })); };
 const hours = (v) => { const L = [...new Set([].concat(v ?? []).map(Number))].filter((h) => Number.isInteger(h) && h >= 0 && h < 24).sort((a, b) => a - b); return L.join(','); };
 const clockIn = (c, b) => { const name = String(b.name || '').trim().slice(0, 80); if (!name) throw new Err(400, 'Mete yon non'); return { name, hours: hours(b.hours), steps: steps(c, b.steps), enabled: b.enabled === false || b.enabled === 0 ? 0 : 1, state: '{}' }; };
-route('GET /api/ch/:ch/clocks', {}, (cx) => { const c = CH(cx), on = picker.clockAt(c.id, now())?.id; return all('SELECT * FROM clocks WHERE channel_id=? ORDER BY id', c.id).map((k) => ({ id: k.id, name: k.name, enabled: k.enabled, hours: k.hours ? k.hours.split(',').map(Number) : [], steps: JSON.parse(k.steps), on: k.id === on })); });
-route('POST /api/ch/:ch/clocks', { role: 'manager' }, (cx) => { const c = CH(cx), id = insert('clocks', { channel_id: c.id, ...clockIn(c, cx.body) }); picker.replan(c.id); return { id }; });
-route('PATCH /api/ch/:ch/clocks/:id', { role: 'manager' }, (cx) => { const c = CH(cx), k = get('SELECT * FROM clocks WHERE id=? AND channel_id=?', +cx.p.id, c.id); if (!k) throw new Err(404, 'Wou sa a pa egziste ankò'); update('clocks', k.id, 'steps' in cx.body ? clockIn(c, cx.body) : { enabled: cx.body.enabled ? 1 : 0 }); picker.replan(c.id); });
-route('DELETE /api/ch/:ch/clocks/:id', { role: 'manager' }, (cx) => { const c = CH(cx); run('DELETE FROM clocks WHERE id=? AND channel_id=?', +cx.p.id, c.id); picker.replan(c.id); });
+route('GET /api/ch/:ch/clocks', { see: ['playlist'] }, (cx) => { const c = CH(cx), on = picker.clockAt(c.id, now())?.id; return all('SELECT * FROM clocks WHERE channel_id=? ORDER BY id', c.id).map((k) => ({ id: k.id, name: k.name, enabled: k.enabled, hours: k.hours ? k.hours.split(',').map(Number) : [], steps: JSON.parse(k.steps), on: k.id === on })); });
+route('POST /api/ch/:ch/clocks', { can: ['playlist'], n: 'kreye yon wou lè' }, (cx) => { const c = CH(cx), id = insert('clocks', { channel_id: c.id, ...clockIn(c, cx.body) }); picker.replan(c.id); return { id }; });
+route('PATCH /api/ch/:ch/clocks/:id', { can: ['playlist'], n: 'modifye yon wou lè' }, (cx) => { const c = CH(cx), k = get('SELECT * FROM clocks WHERE id=? AND channel_id=?', +cx.p.id, c.id); if (!k) throw new Err(404, 'Wou sa a pa egziste ankò'); update('clocks', k.id, 'steps' in cx.body ? clockIn(c, cx.body) : { enabled: cx.body.enabled ? 1 : 0 }); picker.replan(c.id); });
+route('DELETE /api/ch/:ch/clocks/:id', { can: ['playlist'], n: 'efase yon wou lè' }, (cx) => { const c = CH(cx); run('DELETE FROM clocks WHERE id=? AND channel_id=?', +cx.p.id, c.id); picker.replan(c.id); });
 
 // ───────────── Radyo prive ─────────────
 route('POST /api/pub/ch/:slug/kle', { pub: 1 }, (cx) => {
@@ -83,7 +83,7 @@ route('POST /api/pub/ch/:slug/kle', { pub: 1 }, (cx) => {
 
 // ───────────── Foto DJ yo ─────────────
 const D = (cx) => { const c = CH(cx), d = get('SELECT * FROM djs WHERE id=? AND channel_id=?', +cx.p.id, c.id); if (!d) throw new Err(404, 'DJ a pa egziste ankò'); return [c, d]; };
-route('PUT /api/ch/:ch/djs/:id/photo', { role: 'manager', raw: 1 }, async (cx) => {
+route('PUT /api/ch/:ch/djs/:id/photo', { can: ['dj'], n: 'chanje foto yon DJ', raw: 1 }, async (cx) => {
   const [c, d] = D(cx), tmp = path.join(RUN, 'logo-' + crypto.randomBytes(6).toString('hex')), rel = `${c.id}/dj-${crypto.randomBytes(8).toString('hex')}.jpg`; await readRaw(cx.req, tmp, 15e6); fs.mkdirSync(path.join(MEDIA, String(c.id)), { recursive: true });
   const r = await exec('ffmpeg', ['-y', '-v', 'error', '-protocol_whitelist', 'file', '-i', tmp, '-frames:v', '1', '-vf', 'scale=600:600:force_original_aspect_ratio=increase,crop=600:600,format=yuvj420p', '-q:v', '3', path.join(MEDIA, rel)], { timeout: 30000 }); fs.rmSync(tmp, { force: true }); if (r.code) throw new Err(400, 'Imaj la pa rekonèt. Eseye yon PNG oswa JPG.');
   if (d.photo) fs.rm(path.join(MEDIA, d.photo), { force: true }, () => {}); update('djs', d.id, { photo: rel });
@@ -91,8 +91,8 @@ route('PUT /api/ch/:ch/djs/:id/photo', { role: 'manager', raw: 1 }, async (cx) =
 route('GET /api/pub/dj/:id', { pub: 1 }, (cx) => { const d = get('SELECT photo FROM djs WHERE id=?', +cx.p.id); if (!d?.photo) throw new Err(404, 'Pa jwenn'); accel(cx.res, d.photo, 'image/jpeg'); return cx.res; });
 
 // ───────────── Pawòl chante ─────────────
-route('GET /api/ch/:ch/media/:id/pawol', {}, (cx) => ({ text: get('SELECT lyrics FROM media WHERE id=? AND channel_id=?', +cx.p.id, +cx.p.ch)?.lyrics || '' }));
-route('PUT /api/ch/:ch/media/:id/pawol', { role: 'manager' }, (cx) => { const m = get('SELECT id FROM media WHERE id=? AND channel_id=?', +cx.p.id, +cx.p.ch); if (!m) throw new Err(404, 'Fichye a pa egziste ankò'); update('media', m.id, { lyrics: cleanLyrics(cx.body.text) }); });
+route('GET /api/ch/:ch/media/:id/pawol', { see: ['medya'] }, (cx) => ({ text: get('SELECT lyrics FROM media WHERE id=? AND channel_id=?', +cx.p.id, +cx.p.ch)?.lyrics || '' }));
+route('PUT /api/ch/:ch/media/:id/pawol', { can: ['medya'], n: 'chanje pawòl yon chante' }, (cx) => { const m = get('SELECT id FROM media WHERE id=? AND channel_id=?', +cx.p.id, +cx.p.ch); if (!m) throw new Err(404, 'Fichye a pa egziste ankò'); update('media', m.id, { lyrics: cleanLyrics(cx.body.text) }); });
 export const cleanLyrics = (s) => String(s || '').replace(/\r\n?/g, '\n').replace(/[\x00-\x08\x0b-\x1f]/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 20000);
 /** Fòma LRC: [01:23.40] pawòl la. Liy san lè yo pase jan yo ye. */
 export function parseLrc(s) {

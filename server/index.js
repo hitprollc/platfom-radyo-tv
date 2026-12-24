@@ -5,7 +5,8 @@ import { WebSocketServer } from 'ws';
 import { API_PORT, PORT, ROOT, RUN } from './config.js';
 import { get, setting, secret, log } from './db.js';
 import { channel, channels } from './channels.js';
-import { server, route, can, userOf, Err, send } from './http.js';
+import { server, route, can, userOf, ipOf, Err, send } from './http.js';
+import { record } from './dwa.js';
 import { startInfra } from './infra.js';
 import * as tv from './tv.js';
 import * as rd from './radio.js';
@@ -21,6 +22,7 @@ import * as aud from './audience.js';
 import { studio } from './studio.js';
 import { check, guestSocket, hostSocket } from './envite.js';
 import './api.js';
+import './ekip.js';
 import './public.js';
 
 // Yon live ki te koupe paske sèvè a te etenn: nou sove sa ki te deja anrejistre a.
@@ -48,9 +50,12 @@ server.on('upgrade', (req, sock, head) => {
   let o = req.headers.origin; try { o = !o || new URL(o).host === (req.headers['x-forwarded-host'] || req.headers.host); } catch { o = false; } if (!o) return no();
   let m = /^\/api\/pub\/envite\/([\w.-]+)$/.exec(p); if (m) { const c = check(m[1]); return c ? up((ws) => guestSocket(ws, c, req)) : no(); }
   m = /^\/api\/ch\/(\d+)\/(studio|envite)$/.exec(p); const u = m && userOf(req), c = m && channel(m[1]);
-  if (!c?.enabled || !can(u, c.id, 'dj') || (m[2] === 'envite' && c.type !== 'tv')) return no();
-  up((ws) => (m[2] === 'studio' ? studio(ws, c, u) : hostSocket(ws, c, req)));
+  if (!c?.enabled || !can(u, c.id, ['live']) || (m[2] === 'envite' && c.type !== 'tv')) return no();
+  up((ws) => { open.add({ ws, ok: () => can(userOf(req), c.id, ['live']) }); if (m[2] === 'studio') record({ user: u, ip: ipOf(req) }, 'antre nan estidyo a', c.id); (m[2] === 'studio' ? studio(ws, c, u) : hostSocket(ws, c, req)); });
 });
+// Si yon moun pèdi dwa li pandan l an dirèk, estidyo a fèmen pou li.
+const open = new Set(), recheck = () => { for (const s of open) if (s.ws.readyState > 1) open.delete(s); else if (!s.ok()) { open.delete(s); s.ws.close(4003, 'Aksè ou fini'); } };
+process.on('platfom:dwa', recheck); setInterval(recheck, 15000).unref();
 
 let bye = false;
 async function shutdown(code) { if (bye) return; bye = true; log('ENFO', 'sistèm', 'Platfòm nan ap etenn'); aud.sample(); aud.closeAll(); server.close(); await procs.stopAll(); process.exit(code); }

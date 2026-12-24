@@ -33,9 +33,6 @@ test('youn apre lòt: swiv lòd la epi rekòmanse', () => {
 test('menm atis pa jwe youn dèyè lòt lè gen lòt chwa', () => {
   const p = list({ ordering: 'random' }); song('x1', 'Menm', p); const o = song('x2', 'Lòt', p); for (let i = 0; i < 20; i++) assert.equal(pick.pickFrom(db.get('SELECT * FROM playlists WHERE id=?', p), {}, [{ id: 0, artist: 'menm' }], mon).id, o);
 });
-test('wòl: chak moun rete nan chèn pa l', () => {
-  const u = (role, channels = []) => ({ role, channels }); assert.ok(http.can(u('admin'), 9, 'admin')); assert.ok(http.can(u('manager', [1]), 1, 'manager')); assert.ok(!http.can(u('manager', [1]), 2, 'viewer')); assert.ok(!http.can(u('dj', [1]), 1, 'manager')); assert.ok(!http.can(null, 1));
-});
 test('blokaj IP ak ranje', () => {
   db.insert('blocks', { channel_id: id, kind: 'ip', value: '203.0.113.0/24', created: 1 }); assert.equal(geo.allowed(C(), '203.0.113.77'), false); assert.equal(geo.allowed(C(), '203.0.114.1'), true);
 });

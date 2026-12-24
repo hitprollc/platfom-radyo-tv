@@ -12,7 +12,7 @@ function Wheel({ S, info }) {
   return html`<figure style="margin:0;display:grid;justify-items:center;gap:8px"><svg viewBox="0 0 100 100" role="img" aria-label="Kijan yon èdtan ap parèt" style="width:min(260px,100%)">${L.map((l) => html`<path d=${arc(l)} fill=${l.c} stroke="var(--s1)" stroke-width=".25" />`)}<text x="50" y="49" text-anchor="middle" fill="var(--ink)" style="font-size:11px;font-weight:600">${L.length}</text><text x="50" y="57" text-anchor="middle" fill="var(--mu)" style="font-size:5.5px">tit nan yon èdtan</text></svg><figcaption class="mu s">Apeprè ${num(L.length - ad)} chante ak ${num(ad)} jingle oswa piblisite</figcaption></figure>`;
 }
 export function Clocks({ cx }) {
-  const [L, load] = useData(cx.base + '/clocks', 8000), [pls] = useData(cx.base + '/playlists'), [ed, se] = useState(null), can = cx.role >= 3; if (!L || !pls) return html`<p class="mu">Ap chaje…</p>`;
+  const [L, load] = useData(cx.base + '/clocks', 8000), [pls] = useData(cx.base + '/playlists'), [ed, se] = useState(null), can = cx.can('playlist'); if (!L || !pls) return html`<p class="mu">Ap chaje…</p>`;
   const nm = (id) => (id ? pls.find((p) => p.id === id)?.name || 'Playlist efase' : 'Playlist estanda yo'), idx = (S, pl) => [...new Set(S.map((s) => s.pl))].indexOf(pl), info = (S) => (id) => { const p = pls.find((z) => z.id === id), std = pls.filter((z) => z.type === 'std' && z.n), n = p ? p.n : std.reduce((a, z) => a + z.n, 0), d = p ? p.dur : std.reduce((a, z) => a + z.dur, 0); return id && (!p || !p.n) ? null : { d: n ? Math.max(8, d / n) : 210, c: COL[idx(S, id) % COL.length], ad: !!p?.ad }; };
   const hrs = (h) => (h.length ? h.map((x) => x + 'è').join(', ') : 'Tout lè');
   if (ed) {
@@ -29,7 +29,7 @@ export function Clocks({ cx }) {
 
 // ───────────── Siyal ak jingle sou chante ─────────────
 export function Signals({ cx }) {
-  const [d, load] = useData(cx.base + '/media', 15000), [pls] = useData(cx.base + '/playlists'), can = cx.role >= 2, S = (d?.items || []).filter((m) => m.status === 'ok' && m.duration <= 90), le = S.filter((m) => m.folder === 'Lè'); void load;
+  const [d, load] = useData(cx.base + '/media', 15000), [pls] = useData(cx.base + '/playlists'), can = cx.can('live'), S = (d?.items || []).filter((m) => m.status === 'ok' && m.duration <= 90), le = S.filter((m) => m.folder === 'Lè'); void load;
   return html`<${Table} t="Jwe yon son sou chante a" rows=${d && S} empty="Mete ti son ki dire mwens pase 90 segonn nan Medya. Yo ap parèt isit la." cols=${[['Son', (m) => html`<${Main} img=${m.thumb} a=${m.title} b=${m.folder || m.artist} />`, (m) => `${m.title} ${m.folder}`], ['Dire', (m) => mm(m.duration), (m) => m.duration]]} x=${(m) => can && { t: 'Jwe l kounye a', go: () => act(() => api('POST', cx.base + '/over', { media: m.id }), m.title + ' ap jwe. Mizik la bese pandan tan sa a.') }} />
   <${Cfg} cx=${cx} blocks=${[['Jingle otomatik sou chante', [{ k: 'over_pl', l: 'Playlist jingle yo', x: 'Yo jwe nan mitan yon chante, san koupe l', t: 'sel', none: 'Etenn', o: (pls || []).map((p) => [p.id, p.name]) }, { k: 'over_every', l: 'Chak konbyen tan', t: 'range', a: 3, b: 120, u: ' min' }]],
     ['Siyal lè a', [{ k: 'sig_on', l: 'Anonse chak lè', t: 'sw' }, { k: 'sig_bip', l: 'Bip yo', x: 'Senk ti bip, epi yon long ki tonbe sou lè a', t: 'sw' }, { k: 'sig_live', l: 'Jwe l pandan yon DJ an dirèk tou', t: 'sw' }]],
@@ -52,7 +52,7 @@ export const Private = ({ cx }) => html`<${Cfg} cx=${cx} blocks=${[['Radyo prive
 /** Bouton foto DJ a, nan lis la. */
 export function DjPic({ cx, d, load }) {
   const F = useRef(); const src = d.photo ? `/api/pub/dj/${d.id}?v=${d.photo.slice(-10)}` : null;
-  return html`<button class="b ic" style="width:46px;height:46px;border-radius:50%;padding:0;overflow:hidden" disabled=${cx.role < 3} aria-label=${(src ? 'Chanje foto ' : 'Mete foto ') + d.name} title=${src ? 'Chanje foto a' : 'Mete yon foto'} onClick=${() => F.current.click()}>${src ? html`<img src=${src} alt="" style="width:100%;height:100%;object-fit:cover" />` : html`<${Ic} d=${I.add} s=${18} />`}</button><input ref=${F} type="file" accept="image/*" hidden onChange=${(e) => { const f = e.target.files[0]; e.target.value = ''; if (f) act(async () => { await upload(`${cx.base}/djs/${d.id}/photo`, f); load(); }, 'Foto a sove'); }} />`;
+  return html`<button class="b ic" style="width:46px;height:46px;border-radius:50%;padding:0;overflow:hidden" disabled=${!cx.can('dj')} aria-label=${(src ? 'Chanje foto ' : 'Mete foto ') + d.name} title=${src ? 'Chanje foto a' : 'Mete yon foto'} onClick=${() => F.current.click()}>${src ? html`<img src=${src} alt="" style="width:100%;height:100%;object-fit:cover" />` : html`<${Ic} d=${I.add} s=${18} />`}</button><input ref=${F} type="file" accept="image/*" hidden onChange=${(e) => { const f = e.target.files[0]; e.target.value = ''; if (f) act(async () => { await upload(`${cx.base}/djs/${d.id}/photo`, f); load(); }, 'Foto a sove'); }} />`;
 }
 
 /** Pawòl yon chante: tèks senp oswa LRC ak lè yo. */

@@ -30,19 +30,19 @@ route('POST /api/pub/ch/:slug/vwa', { pub: 1, raw: 1 }, async (cx) => {
   conv++; try { const v = await toMp3(cx.req, c, g.vwa_max, 6e6); insert('voices', { channel_id: c.id, who, place: T('place', 60), ...v, ip: cx.ip, created: now() }); } finally { conv--; }
 });
 const V = (cx) => { const c = CH(cx), v = get('SELECT * FROM voices WHERE id=? AND channel_id=?', +cx.p.id, c.id); if (!v) throw new Err(404, 'Mesaj la pa egziste ankò'); return [c, v]; };
-route('GET /api/ch/:ch/voices', {}, (cx) => all('SELECT id, who, place, duration, status, aired, created FROM voices WHERE channel_id=? ORDER BY id DESC LIMIT 300', CH(cx).id));
-route('GET /api/ch/:ch/voices/:id/son', {}, (cx) => { const [, v] = V(cx); accel(cx.res, v.file, 'audio/mpeg'); return cx.res; });
-route('POST /api/ch/:ch/voices/:id/air', { role: 'dj' }, (cx) => {
+route('GET /api/ch/:ch/voices', { see: ['kominote', 'live'] }, (cx) => all('SELECT id, who, place, duration, status, aired, created FROM voices WHERE channel_id=? ORDER BY id DESC LIMIT 300', CH(cx).id));
+route('GET /api/ch/:ch/voices/:id/son', { see: ['kominote', 'live'] }, (cx) => { const [, v] = V(cx); accel(cx.res, v.file, 'audio/mpeg'); return cx.res; });
+route('POST /api/ch/:ch/voices/:id/air', { can: ['kominote'], n: 'voye yon mesaj vwa sou antèn' }, (cx) => {
   // Nou kopye fichye a: mesaj la ka efase apre san istorik la pa kraze.
   const [c, v] = V(cx), f = v.file.replace('vwa-', 'vwa-a' + crypto.randomBytes(3).toString('hex')); fs.copyFileSync(path.join(MEDIA, v.file), path.join(MEDIA, f)); const id = toMedia(c, { file: f, duration: v.duration }, 'Mesaj ' + v.who, v.place, 'Mesaj koutè', 'vwa'); picker.addNext(c.id, id); update('voices', v.id, { status: 'ok', aired: now() }); log('ENFO', 'vwa', `${cx.user.name} mete mesaj ${v.who} nan fil la`, c.id);
 });
-route('PATCH /api/ch/:ch/voices/:id', { role: 'dj' }, (cx) => { const [, v] = V(cx); update('voices', v.id, { status: cx.body.status === 'no' ? 'no' : 'new' }); });
+route('PATCH /api/ch/:ch/voices/:id', { can: ['kominote'], n: 'trete yon mesaj vwa' }, (cx) => { const [, v] = V(cx); update('voices', v.id, { status: cx.body.status === 'no' ? 'no' : 'new' }); });
 const drop = (v) => { run('DELETE FROM voices WHERE id=?', v.id); fs.rmSync(path.join(MEDIA, v.file), { force: true }); };
-route('DELETE /api/ch/:ch/voices/:id', { role: 'dj' }, (cx) => drop(V(cx)[1]));
+route('DELETE /api/ch/:ch/voices/:id', { can: ['kominote'], n: 'efase yon mesaj vwa' }, (cx) => drop(V(cx)[1]));
 setInterval(() => { for (const v of all('SELECT * FROM voices WHERE created<?', now() - 60 * 86400)) drop(v); }, 6 * 3600e3).unref();
 
 // ───────────── Vwa ant de chante ─────────────
-route('PUT /api/ch/:ch/track', { role: 'dj', raw: 1 }, async (cx) => {
+route('PUT /api/ch/:ch/track', { can: ['live', 'fil'], n: 'mete yon vwa ant chante', raw: 1 }, async (cx) => {
   const c = CH(cx), after = +cx.q.get('after') || 0, pl = +cx.q.get('playlist') || 0; const v = await toMp3(cx.req, c, 600, 60e6), t = (cx.q.get('title') || '').trim().slice(0, 100) || 'Vwa ' + cx.user.name, id = toMedia(c, v, t, cx.user.name, 'Vwa', 'vwa');
   if (pl && get('SELECT 1 FROM playlists WHERE id=? AND channel_id=?', pl, c.id)) run('INSERT INTO playlist_items(playlist_id,media_id,pos) VALUES(?,?,(SELECT COALESCE(MAX(pos),0)+1 FROM playlist_items WHERE playlist_id=?))', pl, id, pl);
   else if (!picker.addAfter(c.id, id, after)) picker.addNext(c.id, id); return { id, duration: v.duration };
@@ -56,4 +56,4 @@ route('POST /api/pub/ch/:slug/vote', { pub: 1 }, (cx) => {
   if (v) run('INSERT INTO votes(media_id,who,v,t) VALUES(?,?,?,?) ON CONFLICT DO UPDATE SET v=excluded.v, t=excluded.t', id, voter(cx.ip), v, now()); else run('DELETE FROM votes WHERE media_id=? AND who=?', id, voter(cx.ip)); return tally(id, cx.ip);
 });
 export const tally = (id, ip) => { const r = get('SELECT COALESCE(SUM(v>0),0) up, COALESCE(SUM(v<0),0) dn FROM votes WHERE media_id=?', id); return { ...r, me: get('SELECT v FROM votes WHERE media_id=? AND who=?', id, voter(ip))?.v || 0 }; };
-route('GET /api/ch/:ch/votes', {}, (cx) => all(`SELECT m.id, m.title, m.artist, m.thumb, m.plays, SUM(v.v>0) up, SUM(v.v<0) dn, SUM(v.v) score, MAX(v.t) last FROM votes v JOIN media m ON m.id=v.media_id WHERE m.channel_id=? GROUP BY m.id ORDER BY score DESC, up DESC LIMIT 500`, CH(cx).id).map((m) => ({ ...m, thumb: covers(m) })));
+route('GET /api/ch/:ch/votes', { see: ['kominote', 'rapo', 'playlist'] }, (cx) => all(`SELECT m.id, m.title, m.artist, m.thumb, m.plays, SUM(v.v>0) up, SUM(v.v<0) dn, SUM(v.v) score, MAX(v.t) last FROM votes v JOIN media m ON m.id=v.media_id WHERE m.channel_id=? GROUP BY m.id ORDER BY score DESC, up DESC LIMIT 500`, CH(cx).id).map((m) => ({ ...m, thumb: covers(m) })));

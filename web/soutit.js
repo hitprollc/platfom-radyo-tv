@@ -19,7 +19,7 @@ const tc = (s) => { const m = Math.floor(s / 60); return `${m}:${(s - m * 60).to
 function Time({ v, set, dis, label }) { const [t, st] = useState(tc(v)); useEffect(() => st(tc(v)), [v]); return html`<input class="f n" aria-label=${label} disabled=${dis} value=${t} onInput=${(e) => st(e.target.value)} onBlur=${() => { const n = un(t); if (Number.isNaN(n)) st(tc(v)); else if (tc(n) !== tc(v)) set(n); }} style="width:78px;text-align:center" />`; }
 
 function Editor({ cx, id, close }) {
-  const [d, sd] = useState(null), [L, sl] = useState([]), [dirty, st] = useState(false), [at, sa] = useState(-1), [busy, sb] = useState(false), v = useRef(), box = useRef(), url = `${cx.base}/captions/${id}`, can = cx.role >= 3, key = useRef(0);
+  const [d, sd] = useState(null), [L, sl] = useState([]), [dirty, st] = useState(false), [at, sa] = useState(-1), [busy, sb] = useState(false), v = useRef(), box = useRef(), url = `${cx.base}/captions/${id}`, can = cx.can('vod'), key = useRef(0);
   useEffect(() => { act(() => GET(url)).then((r) => { if (!r?.cues) return close(); sd(r); sl(r.cues.map((c) => ({ ...c, k: ++key.current }))); }); }, [id]);
   useEffect(() => { if (!dirty) return; const f = (e) => e.preventDefault(); addEventListener('beforeunload', f); return () => removeEventListener('beforeunload', f); }, [dirty]);
   if (!d) return html`<p class="mu">Ap chaje…</p>`;
@@ -35,10 +35,10 @@ function Editor({ cx, id, close }) {
 
 const ST = { wait: 'nan fil la', bad: 'erè' };
 export function Captions({ cx }) {
-  const [d, load] = useData(cx.base + '/captions', 2500), [ed, se] = useState(null), [mk, sm] = useState(null), [im, si] = useState(null), can = cx.role >= 3;
+  const [d, load] = useData(cx.base + '/captions', 2500), [ed, se] = useState(null), [mk, sm] = useState(null), [im, si] = useState(null), can = cx.can('vod');
   if (ed) return html`<${Editor} cx=${cx} id=${ed} close=${() => { se(null); load(); }} />`; if (!d) return html`<p class="mu">Ap chaje…</p>`;
   const e = d.engine, trOk = e.models.find((m) => m.id === e.active)?.tr, over = (m, l) => { const c = m.caps.find((x) => x.lang === l && x.status === 'ok' && x.edited); return !c || confirm(`Videyo sa a gen yon soutit ${LN[l]} ou korije deja. Ranplase l?`); };
-  return html`<${Engine} e=${e} admin=${cx.role >= 4} load=${load} />
+  return html`<${Engine} e=${e} admin=${cx.admin} load=${load} />
   <${Table} t="Soutit videyo yo" rows=${d.items} empty="Poko gen videyo sou demann. Live ou anrejistre yo ak videyo ou fè piblik yo ap parèt isit la." cols=${[['Tit', (m) => html`<${Main} img=${m.thumb} a=${m.title} b=${mm(m.duration)} w=${58} />`, (m) => m.title],
     ['Soutit', (m) => m.caps.length ? html`<div class="gd" style="gap:7px">${m.caps.map((c) => html`<div class="r w" style="gap:7px"><${Tag} c=${c.status === 'bad' ? 'er' : c.status === 'ok' ? (c.public ? 'ok' : '') : 'wa'}>${LN[c.lang]}${c.status === 'ok' ? (c.public ? ', piblik' : ', kache') : c.status === 'work' ? ` ${Math.round(c.p * 100)}%` : ', ' + ST[c.status]}<//>${c.status === 'ok' ? html`<button class="b" onClick=${() => se(c.id)}>${can ? 'Korije' : 'Gade'}</button><span class="s mu n">${num(c.n)} liy</span>` : c.status === 'bad' ? html`<span class="s er">${c.error}</span>` : ''}${can && html`<button class="b gh mu" aria-label=${`Retire soutit ${LN[c.lang]} pou ${m.title}`} onClick=${() => confirm('Retire soutit sa a?') && act(async () => { await api('DELETE', `${cx.base}/captions/${c.id}`); load(); }, 'Soutit la retire')}>Retire</button>`}</div>`)}</div>` : html`<span class="mu">${m.has_audio ? '–' : 'Videyo san son'}</span>`, (m) => m.caps.map((c) => LN[c.lang]).join(' ')]]}
   x=${(m) => can && [m.has_audio && { t: 'Fè soutit', dis: !e.active, go: () => sm(m) }, { t: 'Mete yon fichye', go: () => si(m) }]} />
