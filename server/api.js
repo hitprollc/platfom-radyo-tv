@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import os from 'node:os';
+import net from 'node:net';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
@@ -54,7 +55,7 @@ const RES = {
   restreams: { cols: { name: str(80, 1), url: streamUrl, key: rx(/^[^\s'"\\|]{0,300}$/, 'Kle a pa bon'), mode: one('all', 'live'), enabled: bool }, secret: ['key'], after: (c) => tv.syncRestreams(c.id), remove: (r) => procs.proc('rezo-' + r.id)?.stop(true), name: 'destinasyon', can: ['sosyal'], see: [] },
   episodes: { cols: { title: str(200, 1), descr: str(4000), media_id: owned('media'), public: bool }, make: { created: now }, name: 'epizòd', can: ['vod'], see: [] },
   blocks: { cols: { kind: one('ip', 'country', 'chat'), value: str(60, 2), note: str(200) }, prep: (o) => { if (o.kind === 'country') { o.value = o.value.toUpperCase(); need(/^[A-Z]{2}$/.test(o.value), 'Kòd peyi a gen 2 lèt, tankou HT'); } if (o.kind === 'ip') need(/^\d{1,3}(\.\d{1,3}){3}(\/(\d|[12]\d|3[0-2]))?$|^[0-9a-f:]+$/i.test(o.value), 'Adrès IP a pa bon'); }, make: { created: now }, after: (c) => { for (const s of aud.list(c.id)) if (!allowedNow(c, s.ip)) kick(c, s); }, name: 'blokaj', can: ['blokaj', 'kominote'], see: [], may: (cx, c, o) => o.kind === 'chat' || can(cx.user, c.id, ['blokaj']) },
-  webhooks: { cols: { name: str(80, 1), url: rx(/^https?:\/\/\S+$/i, 'Adrès la dwe kòmanse ak https://'), events: rx(/^(song|live|source|silence)(,(song|live|source|silence))*$/, 'Chwazi omwen yon evènman'), secret: str(200), enabled: bool }, secret: ['secret'], name: 'webhook', can: ['api'], see: [] },
+  webhooks: { cols: { name: str(80, 1), url: rx(/^https?:\/\/\S+$/i, 'Adrès la dwe kòmanse ak https://'), events: rx(/^(song|live|source|silence|channel|request|voice)(,(song|live|source|silence|channel|request|voice))*$/, 'Chwazi omwen yon evènman'), secret: str(200), enabled: bool }, secret: ['secret'], name: 'webhook', can: ['api'], see: [] },
 };
 import { welcome } from './siyal.js';
 import { allowed as allowedNow } from './geo.js';
@@ -117,12 +118,25 @@ route('POST /api/login', { pub: 1 }, async (cx) => {
   if (expired(u)) throw new Err(403, 'Aksè ou a fini. Pale ak administratè a.');
   login(cx.req, cx.res, u); log('ENFO', 'itilizatè', `${u.name} konekte`); record({ user: u, ip: cx.ip }, 'konekte');
 });
-route('POST /api/logout', { me: 1, n: 'dekonekte' }, (cx) => { run('DELETE FROM sessions WHERE hash=?', sha(cookie(cx.req, 'sid') || '')); cx.res.setHeader('set-cookie', 'sid=; Path=/; Max-Age=0'); });
-route('POST /api/me/pass', { me: 1, n: 'chanje modpas li' }, async (cx) => { limit('pw' + cx.user.id, 10, 600); const u = get('SELECT * FROM users WHERE id=?', cx.user.id); need(await verify(String(cx.body.old || ''), u.pass), 'Ansyen modpas la pa bon'); checkPass(cx.body.pass); update('users', u.id, { pass: await hash(cx.body.pass) }); run('DELETE FROM sessions WHERE user_id=? AND hash<>?', u.id, sha(cookie(cx.req, 'sid') || '')); });
+route('POST /api/logout', { nokey: 1, me: 1, n: 'dekonekte' }, (cx) => { run('DELETE FROM sessions WHERE hash=?', sha(cookie(cx.req, 'sid') || '')); cx.res.setHeader('set-cookie', 'sid=; Path=/; Max-Age=0'); });
+route('POST /api/me/pass', { nokey: 1, me: 1, n: 'chanje modpas li' }, async (cx) => { limit('pw' + cx.user.id, 10, 600); const u = get('SELECT * FROM users WHERE id=?', cx.user.id); need(await verify(String(cx.body.old || ''), u.pass), 'Ansyen modpas la pa bon'); checkPass(cx.body.pass); update('users', u.id, { pass: await hash(cx.body.pass) }); run('DELETE FROM sessions WHERE user_id=? AND hash<>?', u.id, sha(cookie(cx.req, 'sid') || '')); });
 
-route('GET /api/apikeys', { can: ['api'] }, (cx) => all('SELECT id,name,prefix,created,last_used FROM apikeys WHERE user_id=? ORDER BY id DESC', cx.user.id));
-route('POST /api/apikeys', { can: ['api'] }, (cx) => { const k = 'pk_' + crypto.randomBytes(24).toString('base64url'); insert('apikeys', { name: str(80, 1)(cx.body.name), hash: sha(k), prefix: k.slice(0, 7), user_id: cx.user.id, created: now() }); audit(cx, 'kreye yon kle API'); return { key: k }; });
-route('DELETE /api/apikeys/:id', { can: ['api'], n: 'efase yon kle API' }, (cx) => { run('DELETE FROM apikeys WHERE id=? AND user_id=?', +cx.p.id, cx.user.id); });
+/** Yon moun pa ka bay yon kle plis dwa pase sa li genyen. */
+const keyIn = (cx, old) => {
+  const b = cx.body, o = {}; if (b.name !== undefined || !old) o.name = str(80, 1)(b.name);
+  if (b.perms !== undefined || !old) { const P = [].concat(b.perms || []); need(P.length, 'Chwazi omwen yon dwa'); if (P.includes('sistem')) { need(cx.user.admin, 'Se yon administratè sèlman ki ka bay dwa sa a', 403); o.perms = '["sistem"]'; } else { need(P.every((p) => KEYS.includes(p) && can(cx.user, null, [p])), 'Ou pa ka bay yon dwa ou pa genyen', 403); o.perms = JSON.stringify(P); } }
+  if (b.chs !== undefined) { const C = [].concat(b.chs || []).map(Number); need(C.every((c) => channel(c) && can(cx.user, c)), 'Chèn sa a pa egziste'); o.chs = C.length ? JSON.stringify(C) : ''; }
+  if (b.until !== undefined) { const d = rx(/^(\d{4}-\d\d-\d\d)?$/, 'Dat la pa bon')(b.until); o.until = d ? Math.floor(Date.parse(d + 'T23:59:59Z') / 1000) : 0; }
+  if (b.ips !== undefined) { const L = String(b.ips || '').split(/[\s,]+/).filter(Boolean); need(L.length <= 50 && L.every((x) => { const [a, n, z] = x.split('/'), v = net.isIP(a); return v && z === undefined && (n === undefined || (/^\d+$/.test(n) && +n <= (v === 6 ? 128 : 32))); }), 'Yon IP pa bon. Egzanp: 203.0.113.7 oswa 203.0.113.0/24'); o.ips = L.join('\n'); }
+  if (b.rate !== undefined) o.rate = int(1, 6000)(b.rate); if (b.enabled !== undefined) o.enabled = bool(b.enabled); if (b.danger !== undefined) o.danger = bool(b.danger);
+  const P = o.perms ?? old?.perms, C = o.chs ?? old?.chs; need(!(P === '["sistem"]' && C), 'Dwa sou tout sistèm nan pa mache ak yon lis chèn'); return o;
+};
+const KEYV = (k) => ({ ...k, hash: undefined, perms: k.perms ? JSON.parse(k.perms) : ['sistem'], chs: k.chs ? JSON.parse(k.chs) : [], until: k.until ? new Date(k.until * 1000).toISOString().slice(0, 10) : '', over: !!k.until && k.until < now() });
+const KEY = (cx) => { const k = get('SELECT * FROM apikeys WHERE id=?', +cx.p.id); need(k && (k.user_id === cx.user.id || cx.user.admin), 'Kle a pa egziste ankò', 404); return k; };
+route('GET /api/apikeys', { nokey: 1, can: ['api'] }, (cx) => all('SELECT k.*, u.name who FROM apikeys k JOIN users u ON u.id=k.user_id WHERE k.user_id=? OR ? ORDER BY k.id DESC', cx.user.id, cx.user.admin ? 1 : 0).map(KEYV));
+route('POST /api/apikeys', { nokey: 1, can: ['api'] }, (cx) => { const o = keyIn(cx), k = 'pk_' + crypto.randomBytes(24).toString('base64url'); insert('apikeys', { ...o, hash: sha(k), prefix: k.slice(0, 7), user_id: cx.user.id, created: now() }); audit(cx, `kreye kle API ${o.name}`); return { key: k }; });
+route('PATCH /api/apikeys/:id', { nokey: 1, can: ['api'] }, (cx) => { const k = KEY(cx); need(k.user_id === cx.user.id || Object.keys(cx.body).every((x) => x === 'enabled'), 'Se moun ki kreye kle a sèlman ki ka modifye l', 403); const o = keyIn(cx, k); update('apikeys', k.id, o); audit(cx, `modifye kle API ${k.name}`, null, diff(k, o)); });
+route('DELETE /api/apikeys/:id', { nokey: 1, can: ['api'] }, (cx) => { const k = KEY(cx); run('DELETE FROM apikeys WHERE id=?', k.id); audit(cx, `efase kle API ${k.name}`); });
 
 function saveTz(z) { try { new Intl.DateTimeFormat('en', { timeZone: z }); } catch { throw new Err(400, 'Zòn lè a pa egziste'); } setting('tz', z); }
 route('GET /api/settings', { admin: 1 }, () => ({ ...brand(), look: undefined, bk_auto: setting('bk_auto') !== false, bk_every: setting('bk_every') || 'jou', bk_keep: setting('bk_keep') || 14, stats_days: setting('stats_days') || 365 }));
@@ -149,8 +163,8 @@ route('PATCH /api/ch/:ch', { can: KEYS.slice(2) }, async (cx) => {
   if (o.name || o.slug || RESTART[c.type].some((k) => k in cfg && cfg[k] !== c.cfg[k])) dirty.add(c.id);
   if (c.type === 'tv' && ('ticker' in cfg || 'name' in cfg)) tv.setText(c.id); if (c.type === 'rd') { reloadIcecast(); if ('intro_id' in cfg || 'lufs' in cfg) await welcome(c.id); if ('priv_on' in cfg || 'priv_pass' in cfg) for (const s of aud.list(c.id)) if (channel(c.id).cfg.priv_on && s.ice) rd.kickListener(s).catch(() => {}); } audit(cx, `chanje reglaj ${c.name}`, c.id, [...diff(c, o), ...diff(c.cfg, cfg)]); return { dirty: dirty.has(c.id) };
 });
-route('DELETE /api/ch/:ch', { admin: 1 }, async (cx) => { const c = CH(cx); need(cx.body.confirm === c.name, 'Ekri non an egzakteman pou konfime'); await stop(c, true); run('DELETE FROM channels WHERE id=?', c.id); dropLook(c.id); fs.rmSync(path.join(MEDIA, String(c.id)), { recursive: true, force: true }); if (c.type === 'tv') { fs.rmSync(tv.dir(c), { recursive: true, force: true }); retou.drop(c.id); } else reloadIcecast(); audit(cx, `efase ${c.name}`); });
-route('POST /api/ch/:ch/power', { can: ['teknik'] }, async (cx) => { const c = CH(cx), a = one('on', 'off', 'restart')(cx.body.do); audit(cx, { on: 'limen', off: 'kanpe', restart: 'rekòmanse' }[a] + ' ' + c.name, c.id); if (a === 'restart') { update('channels', c.id, { enabled: 1 }); await restart(c); } else { update('channels', c.id, { enabled: a === 'on' ? 1 : 0 }); if (a === 'on') await start(channel(c.id)); else await stop(c); } });
+route('DELETE /api/ch/:ch', { danger: 1, admin: 1 }, async (cx) => { const c = CH(cx); need(cx.body.confirm === c.name, 'Ekri non an egzakteman pou konfime'); await stop(c, true); run('DELETE FROM channels WHERE id=?', c.id); dropLook(c.id); fs.rmSync(path.join(MEDIA, String(c.id)), { recursive: true, force: true }); if (c.type === 'tv') { fs.rmSync(tv.dir(c), { recursive: true, force: true }); retou.drop(c.id); } else reloadIcecast(); audit(cx, `efase ${c.name}`); });
+route('POST /api/ch/:ch/power', { can: ['teknik'] }, async (cx) => { const c = CH(cx), a = one('on', 'off', 'restart')(cx.body.do); audit(cx, { on: 'limen', off: 'kanpe', restart: 'rekòmanse' }[a] + ' ' + c.name, c.id); if (a === 'restart') { update('channels', c.id, { enabled: 1 }); await restart(c); } else { update('channels', c.id, { enabled: a === 'on' ? 1 : 0 }); if (a === 'on') await start(channel(c.id)); else await stop(c); } if (a !== 'restart') hooks.fire(c.id, 'channel', { on: a === 'on', why: a, name: c.name }); });
 route('PUT /api/ch/:ch/logo', { can: ['grafik', 'reglaj'], n: 'chanje logo a', raw: 1 }, async (cx) => {
   const c = CH(cx), tmp = path.join(RUN, 'logo-' + crypto.randomBytes(6).toString('hex')); await save(cx.req, tmp, 15e6); const rel = `${c.id}/${crypto.randomBytes(8).toString('hex')}.png`; fs.mkdirSync(path.join(MEDIA, String(c.id)), { recursive: true });
   const r = await media.exec('ffmpeg', ['-y', '-v', 'error', '-protocol_whitelist', 'file', '-i', tmp, '-frames:v', '1', '-vf', 'scale=800:800:force_original_aspect_ratio=decrease,format=rgba', path.join(MEDIA, rel)], { timeout: 30000 }); fs.rmSync(tmp, { force: true }); need(!r.code, 'Imaj la pa rekonèt. Eseye yon PNG oswa JPG.'); if (c.logo) fs.rm(path.join(MEDIA, c.logo), { force: true }, () => {}); update('channels', c.id, { logo: rel }); if (c.type === 'tv' && c.cfg.logo_on) dirty.add(c.id); return brief(channel(c.id));
@@ -239,9 +253,9 @@ route('POST /api/system/restart', { admin: 1 }, async (cx) => { const p = procs.
 route('GET /api/logs', { admin: 1, tr: ['src', 'msg'] }, () => all('SELECT l.id,l.t,l.level,l.src,l.msg,c.name channel FROM logs l LEFT JOIN channels c ON c.id=l.channel_id ORDER BY l.id DESC LIMIT 400'));
 route('GET /api/backups', { admin: 1 }, () => backup.list());
 route('POST /api/backups', { admin: 1 }, (cx) => { audit(cx, 'fè yon kopi sekou'); return { file: backup.make() }; });
-route('GET /api/backups/:id/file', { admin: 1 }, (cx) => { need(backup.NAME.test(cx.p.id) && fs.existsSync(path.join(BACKUPS, cx.p.id)), 'Pa jwenn', 404); cx.res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-disposition': `attachment; filename="${cx.p.id}"` }); fs.createReadStream(path.join(BACKUPS, cx.p.id)).pipe(cx.res); return cx.res; });
-route('DELETE /api/backups/:id', { admin: 1 }, (cx) => { need(backup.NAME.test(cx.p.id), 'Pa jwenn', 404); fs.rmSync(path.join(BACKUPS, cx.p.id), { force: true }); audit(cx, 'efase kopi ' + cx.p.id); });
-route('POST /api/backups/:id/restore', { admin: 1 }, (cx) => { try { backup.stage(cx.p.id); } catch (e) { throw new Err(400, e.message); } audit(cx, 'remete kopi ' + cx.p.id); setTimeout(() => process.emit('platfom:restart'), 500); });
+route('GET /api/backups/:id/file', { danger: 1, admin: 1 }, (cx) => { need(backup.NAME.test(cx.p.id) && fs.existsSync(path.join(BACKUPS, cx.p.id)), 'Pa jwenn', 404); cx.res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-disposition': `attachment; filename="${cx.p.id}"` }); fs.createReadStream(path.join(BACKUPS, cx.p.id)).pipe(cx.res); return cx.res; });
+route('DELETE /api/backups/:id', { danger: 1, admin: 1 }, (cx) => { need(backup.NAME.test(cx.p.id), 'Pa jwenn', 404); fs.rmSync(path.join(BACKUPS, cx.p.id), { force: true }); audit(cx, 'efase kopi ' + cx.p.id); });
+route('POST /api/backups/:id/restore', { danger: 1, admin: 1 }, (cx) => { try { backup.stage(cx.p.id); } catch (e) { throw new Err(400, e.message); } audit(cx, 'remete kopi ' + cx.p.id); setTimeout(() => process.emit('platfom:restart'), 500); });
 
 // Netwayaj chak jounen
 setInterval(() => { const t = now(), d = setting('stats_days') || 365; run('DELETE FROM logs WHERE t<?', t - 30 * 86400); run('DELETE FROM istwa WHERE t<?', t - 365 * 86400); run('DELETE FROM audience WHERE started<?', t - d * 86400); run('DELETE FROM samples WHERE t<?', t - d * 86400); run('DELETE FROM history WHERE started<?', t - d * 86400); run('DELETE FROM chat WHERE t<?', t - 30 * 86400); }, 6 * 3600e3).unref();

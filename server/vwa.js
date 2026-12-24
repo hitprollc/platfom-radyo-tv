@@ -11,6 +11,7 @@ import { sha } from './crypt.js';
 import { allowed } from './geo.js';
 import * as picker from './picker.js';
 import * as rd from './radio.js';
+import { fire } from './hooks.js';
 import { covers } from './radio.js';
 
 /** Nenpòt anrejistreman navigatè a → MP3 pwòp: san silans devan, menm volim ak yon chante. */
@@ -27,7 +28,7 @@ let conv = 0;
 route('POST /api/pub/ch/:slug/vwa', { pub: 1, raw: 1 }, async (cx) => {
   const c = PUB(cx), g = c.cfg, T = (k, n) => (cx.q.get(k) || '').replace(/\s+/g, ' ').trim().slice(0, n); if (!g.vwa_on) throw new Err(403, 'Mesaj vwa yo fèmen'); const who = T('who', 40); if (!who) throw new Err(400, 'Ekri non ou'); limit('vwa' + c.id + cx.ip, 4, 1800);
   if (get(`SELECT 1 FROM blocks WHERE channel_id=? AND kind='ip' AND value=?`, c.id, cx.ip)) throw new Err(403, 'Ou pa ka voye mesaj sou estasyon sa a'); if (get(`SELECT COUNT(*) n FROM voices WHERE channel_id=? AND status='new'`, c.id).n >= 200) throw new Err(429, 'Bwat mesaj la plen pou kounye a'); if (conv >= 3) throw new Err(503, 'Anpil moun ap voye mesaj. Eseye ankò talè.');
-  conv++; try { const v = await toMp3(cx.req, c, g.vwa_max, 6e6); insert('voices', { channel_id: c.id, who, place: T('place', 60), ...v, ip: cx.ip, created: now() }); } finally { conv--; }
+  conv++; try { const v = await toMp3(cx.req, c, g.vwa_max, 6e6); insert('voices', { channel_id: c.id, who, place: T('place', 60), ...v, ip: cx.ip, created: now() }); fire(c.id, 'voice', { station: c.slug, who: who || '-' }); } finally { conv--; }
 });
 const V = (cx) => { const c = CH(cx), v = get('SELECT * FROM voices WHERE id=? AND channel_id=?', +cx.p.id, c.id); if (!v) throw new Err(404, 'Mesaj la pa egziste ankò'); return [c, v]; };
 route('GET /api/ch/:ch/voices', { see: ['kominote', 'live'] }, (cx) => all('SELECT id, who, place, duration, status, aired, created FROM voices WHERE channel_id=? ORDER BY id DESC LIMIT 300', CH(cx).id));

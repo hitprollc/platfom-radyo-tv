@@ -25,13 +25,13 @@ const roleIn = (b, old) => {
 };
 const ROLE = (cx) => { const r = get('SELECT * FROM roles WHERE id=?', cx.p.id); need(r, 'Wòl la pa egziste ankò', 404); return r; };
 route('GET /api/roles', { admin: 1, tr: (o, t) => ({ perms: o.perms.map(([k, ...r]) => [k, ...r.map(t)]), roles: o.roles.map((r) => ({ ...r, name: t(r.name), descr: t(r.descr) })) }) }, () => ({ perms: PERMS, roles: roles() }));
-route('POST /api/roles', { admin: 1 }, (cx) => { const o = roleIn(cx.body), id = 'r' + crypto.randomBytes(5).toString('hex'); insert('roles', { id, ...o }); audit(cx, `kreye wòl ${o.name}`); return { id }; });
-route('PATCH /api/roles/:id', { admin: 1 }, (cx) => {
+route('POST /api/roles', { danger: 1, admin: 1 }, (cx) => { const o = roleIn(cx.body), id = 'r' + crypto.randomBytes(5).toString('hex'); insert('roles', { id, ...o }); audit(cx, `kreye wòl ${o.name}`); return { id }; });
+route('PATCH /api/roles/:id', { danger: 1, admin: 1 }, (cx) => {
   const r = ROLE(cx), o = roleIn(cx.body, r); if (!Object.keys(o).length) { cx.noted = 1; return; } run(`UPDATE roles SET ${Object.keys(o).map((k) => k + '=?').join(',')} WHERE id=?`, ...Object.values(o), r.id);
   const a = JSON.parse(r.perms), b = o.perms ? JSON.parse(o.perms) : a, L = (x) => x.map((k) => PERMS.find((p) => p[0] === k)[1]).join(', '), plus = b.filter((k) => !a.includes(k)), minus = a.filter((k) => !b.includes(k));
   audit(cx, `modifye wòl ${r.name}`, null, [plus.length && ['dwa_plis', '', L(plus)], minus.length && ['dwa_mwens', L(minus), ''], o.two !== undefined && o.two !== r.two && ['two', r.two, o.two], o.name && o.name !== r.name && ['name', r.name, o.name]].filter(Boolean)); changed();
 });
-route('DELETE /api/roles/:id', { admin: 1 }, (cx) => { const r = ROLE(cx); need(!r.sys, 'Wòl sa a fè pati platfòm nan'); const n = get('SELECT COUNT(DISTINCT user_id) n FROM access WHERE role=?', r.id).n; need(!n, `${n} moun gen wòl sa a. Ba yo yon lòt wòl anvan.`, 409); run('DELETE FROM roles WHERE id=?', r.id); audit(cx, `efase wòl ${r.name}`); });
+route('DELETE /api/roles/:id', { danger: 1, admin: 1 }, (cx) => { const r = ROLE(cx); need(!r.sys, 'Wòl sa a fè pati platfòm nan'); const n = get('SELECT COUNT(DISTINCT user_id) n FROM access WHERE role=?', r.id).n; need(!n, `${n} moun gen wòl sa a. Ba yo yon lòt wòl anvan.`, 409); run('DELETE FROM roles WHERE id=?', r.id); audit(cx, `efase wòl ${r.name}`); });
 
 // ───────────── Itilizatè ─────────────
 const accOf = (id) => all('SELECT channel_id ch, role FROM access WHERE user_id=? ORDER BY channel_id', id);
@@ -54,18 +54,18 @@ const say = (m) => [...m].map(([ch, r]) => `${channel(ch)?.name}: ${get('SELECT 
 function link(id) { const t = crypto.randomBytes(24).toString('base64url'); update('users', id, { invite: sha(t), invite_exp: now() + WEEK }); return { path: '/panel#envite/' + t, days: 7 }; }
 
 route('GET /api/users', { admin: 1 }, () => all(`SELECT id,email,name,role,enabled,until,created,last_login,totp<>'' two,pass<>'' ready,invite<>'' AND invite_exp>${now()} invited,(SELECT COUNT(*) FROM sessions s WHERE s.user_id=users.id AND s.expires>${now()}) sess FROM users ORDER BY id`).map((u) => ({ ...u, admin: u.role === 'admin', role: undefined, over: expired(u), access: accOf(u.id) })));
-route('POST /api/users', { admin: 1 }, async (cx) => {
+route('POST /api/users', { danger: 1, admin: 1 }, async (cx) => {
   const o = await userIn(cx.body), a = accIn(cx.body) || new Map(); need(o.role === 'admin' || a.size, 'Chwazi omwen yon chèn ak yon wòl');
   const id = tx(() => { const i = insert('users', { ...o, created: now() }); if (o.role !== 'admin') setAcc(i, a); return i; }); audit(cx, `kreye kont ${o.email}`, null, [['aksè', '', o.role === 'admin' ? 'Administratè' : say(a)]]); return { id, ...(!o.pass && { link: link(id) }) };
 });
-route('PATCH /api/users/:id', { admin: 1 }, async (cx) => {
+route('PATCH /api/users/:id', { danger: 1, admin: 1 }, async (cx) => {
   const u = U(cx), o = await userIn(cx.body, u), a = accIn(cx.body), admin = (o.role || u.role) === 'admin'; if (u.role === 'admin' && (!admin || o.enabled === 0 || o.until)) lastAdmin(u.id);
   const was = new Map(accOf(u.id).map((x) => [x.ch, x.role])), sees = (r, m) => (r === 'admin' ? 'Administratè' : say(m)); need(admin || (a || was).size, 'Chwazi omwen yon chèn ak yon wòl');
   tx(() => { update('users', u.id, o); if (admin) setAcc(u.id, new Map()); else if (a) setAcc(u.id, a); if (o.pass || o.enabled === 0) run('DELETE FROM sessions WHERE user_id=?', u.id); if (o.pass || o.enabled === 0) update('users', u.id, { invite: '' }); }); if (cx.body.two === false && u.totp) off(u.id);
   const x = sees(u.role, was), y = sees(admin ? 'admin' : 'staff', a || was); audit(cx, `modifye kont ${u.email}`, null, [...['name', 'email', 'enabled', 'until'].filter((k) => k in o && o[k] !== u[k]).map((k) => [k, u[k], o[k]]), ...(x !== y ? [['aksè', x, y]] : []), ...(o.pass ? [['pass']] : [])]); changed();
 });
-route('DELETE /api/users/:id', { admin: 1 }, (cx) => { const u = U(cx); if (u.role === 'admin') lastAdmin(u.id); run('DELETE FROM users WHERE id=?', u.id); audit(cx, `efase kont ${u.email}`); changed(); });
-route('POST /api/users/:id/invite', { admin: 1 }, (cx) => { const u = U(cx); need(u.enabled && !expired(u), 'Kont sa a bloke oswa aksè li fini', 409); audit(cx, `kreye yon lyen envitasyon pou ${u.email}`); return link(u.id); });
+route('DELETE /api/users/:id', { danger: 1, admin: 1 }, (cx) => { const u = U(cx); if (u.role === 'admin') lastAdmin(u.id); run('DELETE FROM users WHERE id=?', u.id); audit(cx, `efase kont ${u.email}`); changed(); });
+route('POST /api/users/:id/invite', { danger: 1, admin: 1 }, (cx) => { const u = U(cx); need(u.enabled && !expired(u), 'Kont sa a bloke oswa aksè li fini', 409); audit(cx, `kreye yon lyen envitasyon pou ${u.email}`); return link(u.id); });
 route('GET /api/users/:id/sessions', { admin: 1 }, (cx) => all('SELECT substr(hash,1,12) id, ip, ua, expires-2592000 t FROM sessions WHERE user_id=? AND expires>? ORDER BY expires DESC', U(cx).id, now()));
 route('POST /api/users/:id/out', { admin: 1 }, (cx) => { const u = U(cx), n = run('DELETE FROM sessions WHERE user_id=?', u.id).changes; audit(cx, `dekonekte ${u.email} (${n} aparèy)`); changed(); return { n }; });
 

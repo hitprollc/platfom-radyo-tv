@@ -10,6 +10,7 @@ import { BACKUPS, DATA, MEDIA } from './config.js';
 import { all, now, setting, log } from './db.js';
 import { route, Err } from './http.js';
 import * as backup from './backup.js';
+import { fire } from './hooks.js';
 import { files as makFiles } from './mak.js';
 
 const hex = (s) => crypto.createHash('sha256').update(s).digest('hex'), mac = (k, s) => crypto.createHmac('sha256', k).update(s).digest(), enc = (s) => encodeURIComponent(s).replace(/[!'()*]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase());
@@ -61,7 +62,7 @@ export async function fetchTo(c, key, file) { const tmp = file + '.pati', r = aw
 export const conf = () => { const c = setting('s3'); return c?.bucket ? c : null; }, S = { busy: '', p: 0, err: '' };
 const chg = []; export const onChange = (fn) => chg.push(fn);
 export const pre = (c) => (c.prefix ? c.prefix + '/' : ''); const localMedia = () => all(`SELECT file, thumb, CASE WHEN vod_remote<>'' THEN NULL ELSE vod_file END vod_file FROM media UNION ALL SELECT logo, NULL, NULL FROM channels UNION ALL SELECT image, file, NULL FROM (SELECT image, NULL file FROM banners UNION ALL SELECT NULL, file FROM voices UNION ALL SELECT photo, NULL FROM djs)`).flatMap((m) => [m.file, m.thumb, m.vod_file]).filter(Boolean).concat(makFiles());
-async function job(name, fn) { if (S.busy) throw new Err(409, 'Yon kopi ap fèt deja'); Object.assign(S, { busy: name, p: 0, err: '' }); try { const r = await fn(conf()); return r; } catch (e) { S.err = e.message; log('ERÈ', 'kopi', 'Kopi deyò a: ' + e.message); throw e; } finally { S.busy = ''; } }
+async function job(name, fn) { if (S.busy) throw new Err(409, 'Yon kopi ap fèt deja'); Object.assign(S, { busy: name, p: 0, err: '' }); try { const r = await fn(conf()); return r; } catch (e) { S.err = e.message; log('ERÈ', 'kopi', 'Kopi deyò a: ' + e.message); fire(null, 'backup', { on: false, offsite: true, error: e.message }); throw e; } finally { S.busy = ''; } }
 export const send = () => job('voye', async (c) => {
   const P = pre(c), dbs = await list(c, P + 'reglaj/'), last = backup.list()[0], keep = setting('bk_keep') || 14;
   if (last && !dbs.some((o) => o.key.endsWith('/' + last.file) && o.size === last.size)) { await put(c, `${P}reglaj/${last.file}`, path.join(BACKUPS, last.file)); dbs.push({ key: `${P}reglaj/${last.file}` }); }
@@ -92,7 +93,7 @@ backup.afterAuto(() => { if (conf()?.on) send().catch(() => {}); });
 // ───────────── API ─────────────
 const A = { admin: 1 }, bad = (e) => { throw e.status ? e : new Err(400, e.message); }, must = () => { const c = conf(); if (!c) throw new Err(409, 'Mete enfòmasyon sèvis la anvan'); return c; };
 route('GET /api/deyo', A, () => { const { secret, ...c } = setting('s3') || { on: true, media: true, vod: false, endpoint: '', region: 'auto', bucket: '', prefix: 'platfom', key: '' }; return { cfg: { ...c, secret: secret ? '••••••••' : '' }, ready: !!conf(), last: setting('s3_last') || 0, ...S }; });
-route('PATCH /api/deyo', { admin: 1, n: 'chanje kopi deyò a' }, async (cx) => {
+route('PATCH /api/deyo', { danger: 1, admin: 1, n: 'chanje kopi deyò a' }, async (cx) => {
   const o = setting('s3') || {}, b = cx.body, s = (k, d = '') => String(b[k] ?? o[k] ?? d).trim(), c = { on: !!(b.on ?? o.on ?? true), media: !!(b.media ?? o.media ?? true), vod: !!(b.vod ?? o.vod ?? false), endpoint: s('endpoint').replace(/\/+$/, ''), region: s('region') || 'auto', bucket: s('bucket'), prefix: s('prefix', 'platfom').replace(/^\/+|\/+$/g, ''), key: s('key'), secret: b.secret && !/^•+$/.test(b.secret) ? s('secret') : o.secret || '' };
   if (c.endpoint && !/^https?:\/\//.test(c.endpoint)) c.endpoint = 'https://' + c.endpoint; let u; try { u = new URL(c.endpoint); } catch { throw new Err(400, 'Adrès sèvis la pa bon'); }
   if (u.pathname !== '/' || u.search || u.username) throw new Err(400, 'Mete adrès sèvis la sèlman, san non bokit la'); if (!/^[A-Za-z0-9.-]{3,63}$/.test(c.bucket)) throw new Err(400, 'Non bokit la pa bon'); if (!/^[\w./-]*$/.test(c.prefix) || !/^[\w-]+$/.test(c.region)) throw new Err(400, 'Dosye a oswa rejyon an pa bon'); if (!c.key || !c.secret) throw new Err(400, 'Mete kle aksè a ak kle sekrè a');
@@ -100,11 +101,11 @@ route('PATCH /api/deyo', { admin: 1, n: 'chanje kopi deyò a' }, async (cx) => {
   const k = pre(c) + 'tes-' + crypto.randomBytes(4).toString('hex'); try { (await call(c, 'PUT', k, {}, Buffer.from('tes'), 1)).resume(); if (await text(await call(c, 'GET', k, {}, undefined, 1)) !== 'tes') throw new Error('Sèvis la pa rann menm fichye a'); (await call(c, 'DELETE', k, {}, undefined, 1)).resume(); } catch (e) { bad(e); }
   setting('s3', c); S.err = ''; for (const fn of chg) fn(o, c); log('ENFO', 'itilizatè', `${cx.user.name}: chanje kopi deyò a`);
 });
-route('DELETE /api/deyo', { admin: 1, n: 'retire sèvis kopi deyò a' }, () => { const o = setting('s3'); setting('s3', {}); for (const fn of chg) fn(o, null); });
+route('DELETE /api/deyo', { danger: 1, admin: 1, n: 'retire sèvis kopi deyò a' }, () => { const o = setting('s3'); setting('s3', {}); for (const fn of chg) fn(o, null); });
 route('POST /api/deyo/voye', { admin: 1, n: 'voye yon kopi deyò' }, () => { must(); if (S.busy) throw new Err(409, 'Yon kopi ap fèt deja'); backup.make(); send().catch(() => {}); });
 route('POST /api/deyo/rale', { admin: 1, n: 'rale medya ki manke yo' }, () => { must(); if (S.busy) throw new Err(409, 'Yon kopi ap fèt deja'); pull().catch(() => {}); });
 route('GET /api/deyo/kopi', A, async () => { const c = must(); try { return (await list(c, pre(c) + 'reglaj/')).map((o) => ({ id: o.key.split('/').at(-1), size: o.size, t: o.t })).filter((o) => backup.NAME.test(o.id)).sort((a, b) => (a.id < b.id ? 1 : -1)); } catch (e) { return bad(e); } });
-route('POST /api/deyo/remete/:id', { admin: 1, n: 'remete yon kopi deyò' }, async (cx) => {
+route('POST /api/deyo/remete/:id', { danger: 1, admin: 1, n: 'remete yon kopi deyò' }, async (cx) => {
   const c = must(), f = cx.p.id; if (!backup.NAME.test(f)) throw new Err(404, 'Pa jwenn'); try { await fetchTo(c, `${pre(c)}reglaj/${f}`, path.join(BACKUPS, f)); backup.stage(f); } catch (e) { bad(e); }
   fs.writeFileSync(FLAG, JSON.stringify(c), { mode: 0o600 }); log('ENFO', 'itilizatè', `${cx.user.name}: remete kopi deyò ${f}`); setTimeout(() => process.emit('platfom:restart'), 500);
 });

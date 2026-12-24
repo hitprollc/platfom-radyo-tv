@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import readline from 'node:readline';
 import fs from 'node:fs';
 import { log } from './db.js';
+import { fire } from './hooks.js';
 
 const procs = new Map();
 export class Proc {
@@ -23,10 +24,14 @@ export class Proc {
       const up = Date.now() - this.started; this.fails = up > 30000 ? 0 : this.fails + 1;
       const wait = Math.min(30000, 500 * 2 ** Math.min(6, this.fails));
       if (!this.quiet) log('ERÈ', this.id, `${this.title} kanpe (${sig || code}). Li relanse nan ${Math.round(wait / 1000)} s. ${this.lastLine || ''}`, this.channel);
+      if (!this.down && !this.quiet) { this.down = true; this.say(false); }
       this.timer = setTimeout(() => this._go(), wait);
     });
     this._started?.(c);
+    if (this.down) { clearTimeout(this.upT); this.upT = setTimeout(() => { if (this.child === c) { this.down = false; this.say(true); } }, 10000); this.upT.unref(); }
   }
+  /** Avèti lè yon chèn oswa yon sèvis tonbe, epi lè li kanpe 10 s san tonbe ankò. */
+  say(on) { if (/^(tv|radyo)-\d+$/.test(this.id)) fire(this.channel, 'channel', { on, why: 'crash', name: this.title }); else fire(this.channel, 'service', { on, service: this.id, name: this.title }); }
   signal(s) { this.child?.kill(s); }
   async stop(forget) {
     this.want = false; clearTimeout(this.timer); if (forget) procs.delete(this.id);

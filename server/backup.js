@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { BACKUPS, DATA } from './config.js';
 import { db, setting, log } from './db.js';
 import { local } from './channels.js';
+import { fire } from './hooks.js';
 
 export const NAME = /^kopi-[\d-]+\.db$/;
 export function make() {
@@ -18,4 +19,4 @@ export function stage(file) {
   fs.copyFileSync(p, path.join(DATA, 'remete.db'));
 }
 let auto = null; export const afterAuto = (fn) => { auto = fn; };
-let last = ''; setInterval(() => { if (setting('bk_auto') === false) return; const l = local(), k = l.date; if (l.min >= 180 && l.min < 185 && last !== k && (setting('bk_every') !== 'semen' || l.day === 0)) { last = k; try { make(); auto?.(); } catch (e) { log('ERÈ', 'kopi', e.message); } } }, 60000).unref();
+let last = ''; setInterval(() => { if (setting('bk_auto') === false) return; const l = local(), k = l.date; if (l.min >= 180 && l.min < 185 && last !== k && (setting('bk_every') !== 'semen' || l.day === 0)) { last = k; try { make(); auto?.(); } catch (e) { log('ERÈ', 'kopi', e.message); fire(null, 'backup', { on: false, error: e.message }); } } }, 60000).unref();

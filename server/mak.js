@@ -77,4 +77,4 @@ route('PUT /api/ch/:ch/mak', CAN, (cx) => { const c = C(cx), l = clean(cx.body.l
 route('POST /api/ch/:ch/mak/tounen', CAN, (cx) => { const c = C(cx), l = clean(back(K(c.id), cx.body.t), c.type); publish(cx, K(c.id), l, c.id); audit(cx, 'remete yon ansyen aparans sit la', c.id); return { look: l }; });
 route('PUT /api/ch/:ch/mak/imaj', { ...CAN, raw: 1, n: 0 }, (cx) => { C(cx); return take(cx, 'cover'); });
 // Chak moun ka aranje meni li ak tablodbò li pou kont li.
-route('PUT /api/me/ui', { me: 1, n: 0 }, (cx) => { const u = cx.body.ui ? UI(cx.body.ui) : {}; update('users', cx.user.id, { ui: Object.keys(u).length ? JSON.stringify(u) : '' }); return { ui: u }; });
+route('PUT /api/me/ui', { nokey: 1, me: 1, n: 0 }, (cx) => { const u = cx.body.ui ? UI(cx.body.ui) : {}; update('users', cx.user.id, { ui: Object.keys(u).length ? JSON.stringify(u) : '' }); return { ui: u }; });

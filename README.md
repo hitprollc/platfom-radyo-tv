@@ -87,7 +87,7 @@ Motè a se [whisper.cpp](https://github.com/ggml-org/whisper.cpp). Li travay sou
 - **Wòl:** 9 wòl tou pare (Administratè, Jesyonè, Animatè, Li sèlman, Jounalis, Teknisyen, Responsab piblisite, Moderatè chat, Kontab). Ou ka kopye youn oswa kreye pa ou, dwa pa dwa. Yon chanjman pran efè touswit.
 - **Sekirite:** yon wòl ka mande koneksyon an 2 etap, yon aksè ka fini nan yon dat, epi ou ka dekonekte yon moun tout kote. Si li te an dirèk nan estidyo a, live la fèmen.
 - **Istorik ekip la:** ki moun ki chanje kisa, ak valè ki te la anvan an. Li kenbe 1 an. Modpas ak kle pa janm ekri ladan l.
-- Yon kle API gen menm dwa ak moun ki kreye l la.
+- Yon kle API pa janm gen plis dwa pase moun ki kreye l la.
 
 ## Pèsonalizasyon
 
@@ -108,6 +108,19 @@ Panel la ak sit piblik yo egziste an kreyòl, franse, anglè ak panyòl.
 - Mesaj erè, istorik ekip la, jounal la ak fichye CSV yo swiv lang panel la. Non chèn, tit ak tèks ou ekri yo pa janm tradui.
 
 Tèks yo ekri an kreyòl nan kòd la, epi tradiksyon yo nan `server/lang/*.json`. Lè ou ajoute yon tèks, mete tradiksyon li tou: `npm test` di w sa ki manke. Pou korije yon tradiksyon, chanje l nan fichye sa yo epi relanse sèvè a.
+
+## API jesyon
+
+Administrasyon, **API jesyon**. Tout sa panel la ka fè, yon app oswa yon lòt pwogram ka fè l tou, sou yon adrès ki pa janm chanje: `https://domèn-ou/api/v1`.
+
+- **Kle yo:** chak kle gen pwòp dwa li, chèn li, dat li fini, IP ki ka sèvi avè l, ak kantite demann pa minit. Efase yon chèn, remete yon kopi ak jere kont mande yon dwa espesyal, "aksyon danjere".
+- **Fonksyon yo:** chak fonksyon gen egzanp pou kopye (curl, JavaScript, PHP, Python) ak yon bouton Teste. `openapi.json` ale nan Postman.
+- **Pa lo:** `POST /batch` fè jiska 100 aksyon nan yon sèl demann.
+- **Evènman:** `/events` voye yo an dirèk (chèn tonbe, live kòmanse, disk plen, kopi echwe). Webhook yo eseye ankò si sit la pa reponn.
+- **Tèminal:** `platfom chèn relanse tanbou-tv`, `platfom estati`, `platfom èd`. Enstalasyon an nan paj la.
+- **Jounal:** ki kle ki fè kisa, kilè, depi ki IP. Li kenbe 30 jou.
+
+Sèvi ak HTTPS (yon non domèn): san li, kle a pase klè sou rezo a.
 
 ## Jere l
 

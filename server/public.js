@@ -6,6 +6,7 @@ import { all, get, run, insert, now, setting } from './db.js';
 import { bySlug, channel, channels, outputs, TZ } from './channels.js';
 import { route, Err, limit, accel, send, userOf, can } from './http.js';
 import * as lang from './lang.js';
+import { fire } from './hooks.js';
 import * as aud from './audience.js';
 import * as tv from './tv.js';
 import * as rd from './radio.js';
@@ -88,7 +89,7 @@ route('POST /api/pub/ch/:slug/request', { pub: 1 }, (cx) => {
   const m = get(`SELECT DISTINCT m.id, m.last_play FROM media m JOIN playlist_items i ON i.media_id=m.id JOIN playlists p ON p.id=i.playlist_id WHERE m.id=? AND m.channel_id=? AND m.status='ok' AND m.src<>'vwa' AND p.enabled=1 AND p.ad=0 AND p.type IN ('std','sched')`, +cx.body.id, c.id); if (!m) throw new Err(404, 'Chante sa a pa disponib');
   const l = get('SELECT created FROM requests WHERE channel_id=? AND ip=? ORDER BY id DESC LIMIT 1', c.id, cx.ip), w = l ? g.req_wait * 60 - (now() - l.created) : 0; if (w > 0) throw new Err(429, `Ou ka fè yon lòt demann nan ${Math.ceil(w / 60)} minit`);
   if (now() - (m.last_play || 0) < g.req_song * 60) throw new Err(409, 'Chante sa a fèk jwe. Chwazi yon lòt.'); if (get(`SELECT 1 FROM requests WHERE channel_id=? AND media_id=? AND status IN ('wait','ok')`, c.id, m.id)) throw new Err(409, 'Yon moun deja mande chante sa a');
-  insert('requests', { channel_id: c.id, media_id: m.id, who: String(cx.body.who || '').trim().slice(0, 40) || 'Anonim', ip: cx.ip, status: g.req_ok ? 'wait' : 'ok', created: now() }); if (!g.req_ok) picker.replan(c.id); return { wait: g.req_ok };
+  insert('requests', { channel_id: c.id, media_id: m.id, who: String(cx.body.who || '').trim().slice(0, 40) || 'Anonim', ip: cx.ip, status: g.req_ok ? 'wait' : 'ok', created: now() }); fire(c.id, 'request', { station: c.slug, title: m.title, who: String(cx.body.who || '').trim().slice(0, 40) }); if (!g.req_ok) picker.replan(c.id); return { wait: g.req_ok };
 });
 
 // Podkas

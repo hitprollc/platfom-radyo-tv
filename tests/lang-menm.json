@@ -75,5 +75,15 @@
  "YouTube",
  "YouTube Live",
  "jiyè",
- "oktòb"
+ "oktòb",
+ "True",
+ "False",
+ "None",
+ "JavaScript",
+ "Python",
+ "Authorization: Bearer",
+ "platfom chèn relanse tanbou-tv",
+ "platfom chèn jounal tanbou-tv",
+ "CURLOPT_POSTFIELDS => file_get_contents('fichye.mp4'),",
+ "CURLOPT_POSTFIELDS => {0},"
 ]
