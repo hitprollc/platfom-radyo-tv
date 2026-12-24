@@ -55,6 +55,8 @@ ALTER TABLE playlists ADD COLUMN folder TEXT NOT NULL DEFAULT '';
 ALTER TABLE djs ADD COLUMN photo TEXT;
 ALTER TABLE djs ADD COLUMN bio TEXT NOT NULL DEFAULT '';
 ALTER TABLE media ADD COLUMN lyrics TEXT NOT NULL DEFAULT '';
+`, `
+ALTER TABLE media ADD COLUMN vod_remote TEXT NOT NULL DEFAULT '';
 `];
 
 const ver = db.prepare('PRAGMA user_version').get().user_version;

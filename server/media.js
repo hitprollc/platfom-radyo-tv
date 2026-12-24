@@ -33,7 +33,9 @@ export function addMedia(ch, tmp, o = {}) {
 }
 export function addTo(pid, mid) { run('INSERT OR IGNORE INTO playlist_items(playlist_id,media_id,pos) VALUES(?,?,(SELECT COALESCE(MAX(pos),0)+1 FROM playlist_items WHERE playlist_id=?))', pid, mid, pid); }
 
+const gone = []; export const onRemove = (fn) => gone.push(fn);
 export function removeMedia(m) {
+  for (const fn of gone) fn(m);
   run('DELETE FROM media WHERE id=?', m.id);
   for (const f of [m.file, m.thumb, m.vod_file]) if (f) fs.rm(path.join(MEDIA, f), { force: true }, () => {});
 }

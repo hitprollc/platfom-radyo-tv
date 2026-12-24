@@ -10,6 +10,7 @@ import * as tv from './tv.js';
 import * as rd from './radio.js';
 import * as picker from './picker.js';
 import { publicCaps, publicVtt } from './soutit.js';
+import * as lwen from './vodlwen.js';
 import { tally } from './vwa.js';
 import * as retou from './retou.js';
 import { allowed } from './geo.js';
@@ -63,7 +64,7 @@ route('GET /api/pub/ch/:slug', { pub: 1 }, (cx) => {
 route('GET /api/pub/now/:slug', { pub: 1 }, (cx) => { const c = CHS(cx, null, true); cors(cx.res); if (locked(cx, c)) return { ...shut(c), t: now() }; return { ...card(c), t: now(), pawol: lyr(c), ...votes(c, cx.ip), ...(c.type === 'tv' && { retou: c.cfg.retou ? retou.span(c.id) : 0 }) }; });
 route('GET /api/pub/thumb/:id', { pub: 1 }, (cx) => { const m = get('SELECT thumb FROM media WHERE id=?', +cx.p.id); if (!m?.thumb) throw new Err(404, 'Pa jwenn'); accel(cx.res, m.thumb, 'image/jpeg'); return cx.res; });
 route('GET /api/pub/logo/:id', { pub: 1 }, (cx) => { const c = channel(cx.p.id); if (!c?.logo) throw new Err(404, 'Pa jwenn'); accel(cx.res, c.logo, 'image/png'); return cx.res; });
-route('GET /vod/:id.mp4', { pub: 1 }, (cx) => { const m = get('SELECT * FROM media WHERE id=? AND vod=1 AND vod_file IS NOT NULL', +cx.p.id), c = m && channel(m.channel_id); if (!c || !c.cfg.vodopen || !c.cfg.pubopen) throw new Err(404, 'Pa jwenn'); guard(c, cx.ip); if (!cx.req.headers.range || /bytes=0-/.test(cx.req.headers.range)) run('UPDATE media SET views=views+1 WHERE id=?', m.id); accel(cx.res, m.vod_file, 'video/mp4'); return cx.res; });
+route('GET /vod/:id.mp4', { pub: 1 }, (cx) => { const m = get('SELECT * FROM media WHERE id=? AND vod=1 AND vod_file IS NOT NULL', +cx.p.id), c = m && channel(m.channel_id); if (!c || !c.cfg.vodopen || !c.cfg.pubopen) throw new Err(404, 'Pa jwenn'); guard(c, cx.ip); if (!cx.req.headers.range || /bytes=0-/.test(cx.req.headers.range)) run('UPDATE media SET views=views+1 WHERE id=?', m.id); if (!lwen.jump(cx.res, m)) accel(cx.res, m.vod_file, 'video/mp4'); return cx.res; });
 route('GET /vod/:id/:lang.vtt', { pub: 1 }, (cx) => { const m = get('SELECT channel_id FROM media WHERE id=? AND vod=1', +cx.p.id), c = m && channel(m.channel_id), t = c?.cfg.vodopen && c.cfg.pubopen && publicVtt(+cx.p.id, cx.p.lang); if (!t) throw new Err(404, 'Pa jwenn'); guard(c, cx.ip); send(cx.res, 200, t, 'text/vtt; charset=utf-8'); return cx.res; });
 
 // Chat
@@ -99,7 +100,7 @@ route('GET /epg/:slug.xml', { pub: 1 }, (cx) => { const c = CHS(cx), f = (t) => 
 
 // Paj HTML yo
 const CSP = "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; worker-src 'self' blob:; connect-src 'self' ws: wss:; font-src 'self'; object-src 'none'; base-uri 'none'";
-const page = (file, title) => (cx, frame = "'none'") => { cx.res.setHeader('content-security-policy', `${CSP}; frame-ancestors ${frame}`); cx.res.setHeader('cache-control', 'no-cache'); send(cx.res, 200, fs.readFileSync(path.join(ROOT, 'web', file), 'utf8').replaceAll('%BRAND%', xml(title || brand().name)).replace('%APP%', cx.url.pathname.startsWith('/radyo') ? 'radyo' : 'tv'), 'text/html; charset=utf-8'); return cx.res; };
+const page = (file, title) => (cx, frame = "'none'") => { cx.res.setHeader('content-security-policy', `${CSP.replace("media-src 'self' blob:", "media-src 'self' blob:" + lwen.origin())}; frame-ancestors ${frame}`); cx.res.setHeader('cache-control', 'no-cache'); send(cx.res, 200, fs.readFileSync(path.join(ROOT, 'web', file), 'utf8').replaceAll('%BRAND%', xml(title || brand().name)).replace('%APP%', cx.url.pathname.startsWith('/radyo') ? 'radyo' : 'tv'), 'text/html; charset=utf-8'); return cx.res; };
 const panel = page('panel.html'), site = page('site.html'), envite = page('envite.html');
 route('GET /envite/:tok', { pub: 1 }, (cx) => envite(cx));
 // Fichye sa yo kite moun enstale panel la, sit TV a oswa sit radyo a kòm yon aplikasyon sou telefòn yo.

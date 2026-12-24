@@ -69,6 +69,8 @@ Si founisè a gen yon pare-feu pa l (AWS, Google Cloud, Oracle, Hetzner...), lou
 - **Pawòl chante (radyo):** nan Medya, bouton Pawòl. Li aksepte tèks senp ak LRC, epi li pran pawòl ki deja nan fichye a.
 - **Radyo sou YouTube ak Facebook:** nan Difizyon an dirèk. Videyo a itilize pwosesè a sèlman lè yon destinasyon limen.
 
+- **Videyo sou demann sou yon sèvis S3 (TV):** nan Kopi sekou, limen "Videyo sou demann yo soti dirèkteman sou sèvis la". Moun yo gade yo dirèkteman sou STRG, Backblaze oswa yon lòt, san yo pa itilize rezo VPS la. Kopi VPS la fèt pou sa a efase; orijinal la rete, paske chèn nan ka bezwen l.
+
 ## Soutit otomatik
 
 Motè a se [whisper.cpp](https://github.com/ggml-org/whisper.cpp). Li travay sou sèvè w la, san abònman, epi son an pa soti sou sèvè a. Li konprann kreyòl, franse, anglè ak panyòl, epi li ka tradui an anglè.

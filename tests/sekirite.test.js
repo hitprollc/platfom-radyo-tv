@@ -22,4 +22,5 @@ test('siyati S3: egzanp ki nan dokiman AWS la', () => {
   const c = { key: 'AKIAIOSFODNN7EXAMPLE', secret: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY', region: 'us-east-1' }, e = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
   const h = s3.sign(c, 'GET', new URL('https://examplebucket.s3.amazonaws.com/test.txt'), { range: 'bytes=0-9', 'x-amz-content-sha256': e }, new Date('2013-05-24T00:00:00Z')); assert.match(h.authorization, /Signature=f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41$/);
   const l = s3.sign(c, 'GET', new URL('https://examplebucket.s3.amazonaws.com/?max-keys=2&prefix=J'), { 'x-amz-content-sha256': e }, new Date('2013-05-24T00:00:00Z')); assert.match(l.authorization, /Signature=34b48302e7b5fa45bde8084f4b7868a86f0a534bc59db6670ed5711ef69dc6f7$/);
+  assert.match(s3.presign(c, 'test.txt', 86400, new Date('2013-05-24T00:00:00Z'), 'https://examplebucket.s3.amazonaws.com/test.txt'), /X-Amz-Signature=aeeed9bbccd4d02ee5c0109b86d86835f995330da4c265957d157751f604d404$/);
 });
