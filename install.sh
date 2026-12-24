@@ -44,6 +44,14 @@ if command -v ufw >/dev/null && ufw status | grep -q 'Status: active'; then
   for p in 80/tcp 443 1935/tcp 8100:8119/tcp 9000:9019/udp 3478 49160:49200/udp; do ufw allow "$p" >/dev/null; done
 fi
 
+# Yon lòt lojisyèl ki pran pò nou yo (Apache, Nginx...) ta anpeche platfòm nan limen: pito n di sa klè davans.
+if [ -z "$(docker compose ps -q web 2>/dev/null)" ] && command -v ss >/dev/null; then
+  for p in 80 443 1935 3478; do
+    who=$(ss -Hltnp "sport = :$p" 2>/dev/null | sed -n 's/.*users:(("\([^"]*\)".*/\1/p' | head -1)
+    [ -z "$(ss -Hltn "sport = :$p" 2>/dev/null)" ] || die "Pò $p deja okipe pa ${who:-yon lòt lojisyèl}. Etenn li (egzanp: systemctl disable --now ${who:-apache2}), epi relanse enstalasyon an."
+  done
+fi
+
 say "M ap konstwi platfòm nan (kèk minit premye fwa a)"
 docker compose build --pull
 docker compose up -d --remove-orphans

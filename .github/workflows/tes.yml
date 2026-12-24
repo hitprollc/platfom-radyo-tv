@@ -24,4 +24,4 @@ jobs:
           sudo docker compose exec -T app test -s /usr/local/share/whisper/silero.bin
           sudo ss -lun | grep -q ':3478 '
       - if: failure()
-        run: sudo docker compose logs --tail 60
+        run: sudo ss -ltnp; sudo docker compose ps -a; sudo docker compose logs --tail 60
