@@ -56,6 +56,15 @@ Si founisè a gen yon pare-feu pa l (AWS, Google Cloud, Oracle, Hetzner...), lou
 5. **Sou telefòn:** louvri panel la oswa sit la, epi chwazi "Add to Home Screen" nan navigatè a.
 6. **Non ak koulè:** Administrasyon, Reglaj platfòm nan.
 
+## Fonksyon ki sou sit piblik yo ak sou antèn
+
+- **Retounen dèyè nan live la (TV):** 2 èdtan pa defo, jiska 4. Chwazi l nan Player ak widget. Chak èdtan pran anviwon 1,3 GB disk pou chak chèn nan 720p.
+- **Banyè ak sponsò (TV):** nan Zouti. Yo parèt sou siyal la san koupe l.
+- **Klip (TV):** nan Videyo sou demann. Laj, kare oswa vètikal, depi yon videyo oswa depi dènye minit siyal la.
+- **Mesaj vwa koutè yo ak vòt (radyo):** nan Rapò. Mikwo a bezwen HTTPS, kidonk yon domèn.
+- **Vwa ant chante (radyo):** nan Difizyon an dirèk. Anrejistre, epi chwazi egzakteman ant ki chante li pase.
+- **Radyo sou YouTube ak Facebook:** nan Difizyon an dirèk. Videyo a itilize pwosesè a sèlman lè yon destinasyon limen.
+
 ## Soutit otomatik
 
 Motè a se [whisper.cpp](https://github.com/ggml-org/whisper.cpp). Li travay sou sèvè w la, san abònman, epi son an pa soti sou sèvè a. Li konprann kreyòl, franse, anglè ak panyòl, epi li ka tradui an anglè.

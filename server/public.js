@@ -10,6 +10,8 @@ import * as tv from './tv.js';
 import * as rd from './radio.js';
 import * as picker from './picker.js';
 import { publicCaps, publicVtt } from './soutit.js';
+import { tally } from './vwa.js';
+import * as retou from './retou.js';
 import { allowed } from './geo.js';
 
 /** Apèsi nan panel la: yon moun nan ekip la, li pa konte kòm odyans. */
@@ -29,25 +31,31 @@ route('GET /hls/:slug/live.m3u8', { pub: 1 }, (cx) => {
 route('GET /hls/:slug/:v/index.m3u8', { pub: 1 }, (cx) => {
   const c = CHS(cx, 'tv'), v = cx.p.v.replace(/[^a-z0-9]/gi, ''), sid = (cx.q.get('s') || cx.ip + v).slice(0, 60), o = outputs(c.id).find((x) => x.name === v), kb = o ? o.bitrate + o.abitrate : 0;
   if (staff(cx, c)) { cors(cx.res); try { send(cx.res, 200, fs.readFileSync(path.join(tv.dir(c), v, 'index.m3u8')), 'application/vnd.apple.mpegurl'); } catch { throw new Err(404, 'Siyal la poko pare'); } return cx.res; }
-  let s = aud.session(sid); if (!s || s.ch !== c.id) { guard(c, cx.ip); s = aud.open(c, { ip: cx.ip, ua: cx.req.headers['user-agent'], ref: cx.req.headers.referer, quality: v, sid }); s.hls = true; }
-  aud.touch(s, v, kb); cors(cx.res); let t; try { t = fs.readFileSync(path.join(tv.dir(c), v, 'index.m3u8')); } catch { throw new Err(404, 'Siyal la poko pare'); }
+  watch(cx, c, sid, v, kb); cors(cx.res); let t; try { t = fs.readFileSync(path.join(tv.dir(c), v, 'index.m3u8')); } catch { throw new Err(404, 'Siyal la poko pare'); }
   send(cx.res, 200, t, 'application/vnd.apple.mpegurl'); return cx.res;
 });
 
-const nowOf = (c) => { const s = c.type === 'tv' ? tv.state(c.id) : rd.state(c.id), l = s.live, o = s.on; return l ? { live: true, title: l.title, artist: c.type === 'rd' ? l.name : '', started: l.started } : o ? { title: o.title, artist: o.artist, started: o.started, duration: o.duration, thumb: rd.covers(o) } : null; };
+function watch(cx, c, sid, v, kb) { let s = aud.session(sid); if (!s || s.ch !== c.id) { guard(c, cx.ip); s = aud.open(c, { ip: cx.ip, ua: cx.req.headers['user-agent'], ref: cx.req.headers.referer, quality: v, sid }); s.hls = true; } aud.touch(s, v, kb); }
+route('GET /hls/:slug/retou.m3u8', { pub: 1 }, (cx) => {
+  const c = CHS(cx, 'tv'); cors(cx.res); const t = c.cfg.retou && retou.playlist(c.id); if (!t) throw new Err(404, 'Pa gen ase siyal pou retounen dèyè');
+  if (!staff(cx, c)) { const o = tv.state(c.id).cfg?.outs[0]; watch(cx, c, (cx.q.get('s') || cx.ip + 'retou').slice(0, 60), 'retou', o ? o.kb + o.ab : 0); } send(cx.res, 200, t, 'application/vnd.apple.mpegurl'); return cx.res;
+});
+
+const nowOf = (c) => { const s = c.type === 'tv' ? tv.state(c.id) : rd.state(c.id), l = s.live, o = s.on; return l ? { live: true, title: l.title, artist: c.type === 'rd' ? l.name : '', started: l.started } : o ? { id: o.id, title: o.title, artist: o.artist, started: o.started, duration: o.duration, thumb: rd.covers(o) } : null; };
 const card = (c) => ({ slug: c.slug, name: c.name, descr: c.descr, type: c.type, logo: c.logo ? `/api/pub/logo/${c.id}` : null, viewers: aud.countOf(c.id), now: nowOf(c), up: c.enabled });
+const votes = (c, ip) => { const o = c.type === 'rd' && c.cfg.vote_on && rd.state(c.id); return { vote: o && !o.live && o.on && !['jingle', 'vwa'].includes(o.on.src) && o.on.folder !== 'Vwa' && o.on.folder !== 'Mesaj koutè' ? tally(o.on.id, ip) : null }; };
 const brand = () => ({ name: setting('brand') || 'Tanbou', tv: setting('accent_tv') || '#cf4c10', rd: setting('accent_rd') || '#1976d2', tz: TZ() });
 route('GET /api/pub/site/:type', { pub: 1 }, (cx) => ({ brand: brand(), channels: channels(cx.p.type).filter((c) => c.cfg.pubopen && c.enabled).map(card) }));
 route('GET /api/pub/ch/:slug', { pub: 1 }, (cx) => {
   const c = CHS(cx), tvc = c.type === 'tv'; cors(cx.res);
-  return { ...card(c), brand: brand(), t: now(), blocked: !allowed(c, cx.ip), autoplay: c.cfg.autoplay, chat: tvc && c.cfg.chat_on, req: !tvc && c.cfg.req_on,
+  return { ...card(c), brand: brand(), t: now(), blocked: !allowed(c, cx.ip), autoplay: c.cfg.autoplay, retou: tvc && c.cfg.retou ? retou.span(c.id) : 0, chat: tvc && c.cfg.chat_on, req: !tvc && c.cfg.req_on, vwa: !tvc && c.cfg.vwa_on ? c.cfg.vwa_max : 0, ...votes(c, cx.ip),
     src: tvc ? `/hls/${c.slug}/live.m3u8` : outputs(c.id).filter((o) => o.enabled).map((o) => ({ name: `${o.codec.toUpperCase()}, ${o.bitrate} kbps`, url: `/listen/${c.slug}/${o.name}` })),
     programs: picker.upcomingPrograms(c.id, 6).map((p) => ({ title: p.title, from: p.from, to: p.to, on: p.on })),
-    history: tvc ? [] : all(`SELECT h.title, h.artist, h.started, h.media_id, m.thumb FROM history h LEFT JOIN media m ON m.id=h.media_id WHERE h.channel_id=? AND h.ended IS NOT NULL AND h.src<>'jingle' ORDER BY h.id DESC LIMIT 6`, c.id).map((h) => ({ title: h.title, artist: h.artist, t: h.started, thumb: rd.covers(h.thumb && { id: h.media_id, thumb: 1 }) })),
+    history: tvc ? [] : all(`SELECT h.title, h.artist, h.started, h.media_id, m.thumb FROM history h LEFT JOIN media m ON m.id=h.media_id WHERE h.channel_id=? AND h.ended IS NOT NULL AND h.src<>'jingle' AND COALESCE(m.src,'')<>'vwa' ORDER BY h.id DESC LIMIT 6`, c.id).map((h) => ({ title: h.title, artist: h.artist, t: h.started, thumb: rd.covers(h.thumb && { id: h.media_id, thumb: 1 }) })),
     vods: tvc && c.cfg.vodopen ? all(`SELECT id,title,duration,created,views,thumb FROM media WHERE channel_id=? AND vod=1 AND vod_file IS NOT NULL ORDER BY created DESC LIMIT 24`, c.id).map((m) => ({ ...m, thumb: rd.covers(m), url: `/vod/${m.id}.mp4`, caps: publicCaps(m.id) })) : [],
     podcasts: tvc ? [] : all(`SELECT e.id,e.title,e.descr,e.created,m.duration,m.id mid,m.thumb FROM episodes e JOIN media m ON m.id=e.media_id WHERE e.channel_id=? AND e.public=1 AND m.status='ok' ORDER BY e.id DESC LIMIT 30`, c.id).map((e) => ({ id: e.id, title: e.title, descr: e.descr, t: e.created, duration: e.duration, thumb: rd.covers(e.thumb && { id: e.mid, thumb: 1 }), url: `/podkas/${e.id}/son` })) };
 });
-route('GET /api/pub/now/:slug', { pub: 1 }, (cx) => { const c = CHS(cx); cors(cx.res); return { ...card(c), t: now() }; });
+route('GET /api/pub/now/:slug', { pub: 1 }, (cx) => { const c = CHS(cx); cors(cx.res); return { ...card(c), t: now(), ...votes(c, cx.ip), ...(c.type === 'tv' && { retou: c.cfg.retou ? retou.span(c.id) : 0 }) }; });
 route('GET /api/pub/thumb/:id', { pub: 1 }, (cx) => { const m = get('SELECT thumb FROM media WHERE id=?', +cx.p.id); if (!m?.thumb) throw new Err(404, 'Pa jwenn'); accel(cx.res, m.thumb, 'image/jpeg'); return cx.res; });
 route('GET /api/pub/logo/:id', { pub: 1 }, (cx) => { const c = channel(cx.p.id); if (!c?.logo) throw new Err(404, 'Pa jwenn'); accel(cx.res, c.logo, 'image/png'); return cx.res; });
 route('GET /vod/:id.mp4', { pub: 1 }, (cx) => { const m = get('SELECT * FROM media WHERE id=? AND vod=1 AND vod_file IS NOT NULL', +cx.p.id), c = m && channel(m.channel_id); if (!c || !c.cfg.vodopen || !c.cfg.pubopen) throw new Err(404, 'Pa jwenn'); guard(c, cx.ip); if (!cx.req.headers.range || /bytes=0-/.test(cx.req.headers.range)) run('UPDATE media SET views=views+1 WHERE id=?', m.id); accel(cx.res, m.vod_file, 'video/mp4'); return cx.res; });
@@ -67,10 +75,10 @@ route('POST /api/pub/ch/:slug/chat', { pub: 1 }, (cx) => {
 });
 
 // Demann chante
-route('GET /api/pub/ch/:slug/songs', { pub: 1 }, (cx) => { const c = CHS(cx, 'rd'); if (!c.cfg.req_on) return []; const q = `%${(cx.q.get('q') || '').replace(/[%_]/g, '')}%`; return all(`SELECT DISTINCT m.id,m.title,m.artist,m.thumb FROM media m JOIN playlist_items i ON i.media_id=m.id JOIN playlists p ON p.id=i.playlist_id WHERE m.channel_id=? AND m.status='ok' AND p.enabled=1 AND p.ad=0 AND p.type IN ('std','sched') AND (m.title LIKE ? OR m.artist LIKE ?) ORDER BY m.title LIMIT 8`, c.id, q, q).map((m) => ({ ...m, thumb: rd.covers(m) })); });
+route('GET /api/pub/ch/:slug/songs', { pub: 1 }, (cx) => { const c = CHS(cx, 'rd'); if (!c.cfg.req_on) return []; const q = `%${(cx.q.get('q') || '').replace(/[%_]/g, '')}%`; return all(`SELECT DISTINCT m.id,m.title,m.artist,m.thumb FROM media m JOIN playlist_items i ON i.media_id=m.id JOIN playlists p ON p.id=i.playlist_id WHERE m.channel_id=? AND m.status='ok' AND m.src<>'vwa' AND p.enabled=1 AND p.ad=0 AND p.type IN ('std','sched') AND (m.title LIKE ? OR m.artist LIKE ?) ORDER BY m.title LIMIT 8`, c.id, q, q).map((m) => ({ ...m, thumb: rd.covers(m) })); });
 route('POST /api/pub/ch/:slug/request', { pub: 1 }, (cx) => {
   const c = CHS(cx, 'rd'), g = c.cfg; if (!g.req_on) throw new Err(403, 'Demann yo fèmen'); guard(c, cx.ip);
-  const m = get(`SELECT DISTINCT m.id, m.last_play FROM media m JOIN playlist_items i ON i.media_id=m.id JOIN playlists p ON p.id=i.playlist_id WHERE m.id=? AND m.channel_id=? AND m.status='ok' AND p.enabled=1 AND p.ad=0 AND p.type IN ('std','sched')`, +cx.body.id, c.id); if (!m) throw new Err(404, 'Chante sa a pa disponib');
+  const m = get(`SELECT DISTINCT m.id, m.last_play FROM media m JOIN playlist_items i ON i.media_id=m.id JOIN playlists p ON p.id=i.playlist_id WHERE m.id=? AND m.channel_id=? AND m.status='ok' AND m.src<>'vwa' AND p.enabled=1 AND p.ad=0 AND p.type IN ('std','sched')`, +cx.body.id, c.id); if (!m) throw new Err(404, 'Chante sa a pa disponib');
   const l = get('SELECT created FROM requests WHERE channel_id=? AND ip=? ORDER BY id DESC LIMIT 1', c.id, cx.ip), w = l ? g.req_wait * 60 - (now() - l.created) : 0; if (w > 0) throw new Err(429, `Ou ka fè yon lòt demann nan ${Math.ceil(w / 60)} minit`);
   if (now() - (m.last_play || 0) < g.req_song * 60) throw new Err(409, 'Chante sa a fèk jwe. Chwazi yon lòt.'); if (get(`SELECT 1 FROM requests WHERE channel_id=? AND media_id=? AND status IN ('wait','ok')`, c.id, m.id)) throw new Err(409, 'Yon moun deja mande chante sa a');
   insert('requests', { channel_id: c.id, media_id: m.id, who: String(cx.body.who || '').trim().slice(0, 40) || 'Anonim', ip: cx.ip, status: g.req_ok ? 'wait' : 'ok', created: now() }); if (!g.req_ok) picker.replan(c.id); return { wait: g.req_ok };

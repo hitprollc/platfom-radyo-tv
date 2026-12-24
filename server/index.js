@@ -10,6 +10,9 @@ import { startInfra } from './infra.js';
 import * as tv from './tv.js';
 import * as rd from './radio.js';
 import * as media from './media.js';
+import './banye.js';
+import './klip.js';
+import './vwa.js';
 import * as deyo from './deyo.js';
 import * as soutit from './soutit.js';
 import * as procs from './proc.js';
@@ -23,7 +26,7 @@ import './public.js';
 for (const f of fs.readdirSync(RUN)) {
   const p = path.join(RUN, f), r = /^rec-(?:tv-)?(\d+)-/.exec(f), c = r && channel(r[1]);
   if (c && fs.statSync(p).size > 200000) media.addMedia(c, p, { title: 'Live rekipere ' + new Date(fs.statSync(p).mtimeMs).toISOString().slice(0, 16).replace('T', ' '), folder: 'Anrejistreman', src: 'live' });
-  else if (/^(up|logo|rec)-/.test(f)) fs.rmSync(p, { force: true });
+  else if (/^(up|logo|rec|klip|vwa)-/.test(f)) fs.rmSync(p, { force: true });
 }
 if (!get('SELECT 1 FROM users LIMIT 1') && !setting('setup_code')) setting('setup_code', process.env.SETUP_CODE || crypto.randomBytes(5).toString('hex'));
 

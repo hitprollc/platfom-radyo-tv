@@ -14,6 +14,7 @@ import * as aud from './audience.js';
 import * as tv from './tv.js';
 import * as rd from './radio.js';
 import * as media from './media.js';
+import * as retou from './retou.js';
 import * as procs from './proc.js';
 import * as backup from './backup.js';
 import * as hooks from './hooks.js';
@@ -35,8 +36,8 @@ const streamUrl = rx(/^(rtmps?|srt):\/\/[^\s'"\\|]+$/i, 'Adrès la dwe kòmanse 
 const owned = (t) => (v, c) => { if (v === '' || v == null) return null; need(get(`SELECT 1 FROM ${t} WHERE id=? AND channel_id=?`, +v, c.id), 'Chwa a pa egziste ankò'); return +v; };
 
 const CFG = {
-  tv: { fps: one(24, 25, 30, 50, 60), latency: one('ba', 'ba2', 'nomal'), srt: bool, rec: bool, failwait: int(1, 20), maxview: int(1, 100000), diskgb: int(1, 100000), bwtb: int(1, 10000), logo_on: bool, logo_pos: one('tl', 'tr', 'bl', 'br'), logo_size: int(4, 40), ticker_on: bool, ticker: str(1000), name_on: bool, name: str(120), clock_on: bool, pubopen: bool, autoplay: bool, vodopen: bool, cc_auto: bool, cc_lang: one('ht', 'fr', 'en', 'es'), cc_public: bool, embed_sites: str(1000), chat_on: bool, chat_links: bool, chat_wait: int(0, 600), chat_words: str(2000), geo: one('none', 'allow', 'deny'), norm: bool },
-  rd: { xfade: one('entelijan', 'nomal', 'etenn'), xdur: int(0, 12), autocue: bool, noartist: int(0, 600), nosong: int(0, 1440), norm: bool, lufs: int(-24, -8), comp: one('etenn', 'dous', 'radyo', 'fo'), bass: int(-12, 12), treble: int(-12, 12), maxview: int(1, 100000), diskgb: int(1, 100000), bwtb: int(1, 10000), dj_on: bool, rec: bool, djsched: bool, req_on: bool, req_wait: int(0, 240), req_song: int(0, 1440), req_ok: bool, pubopen: bool, autoplay: bool, embed_sites: str(1000), geo: one('none', 'allow', 'deny') },
+  tv: { fps: one(24, 25, 30, 50, 60), latency: one('ba', 'ba2', 'nomal'), srt: bool, rec: bool, failwait: int(1, 20), maxview: int(1, 100000), diskgb: int(1, 100000), bwtb: int(1, 10000), logo_on: bool, logo_pos: one('tl', 'tr', 'bl', 'br'), logo_size: int(4, 40), ticker_on: bool, ticker: str(1000), name_on: bool, name: str(120), clock_on: bool, pubopen: bool, autoplay: bool, vodopen: bool, cc_auto: bool, cc_lang: one('ht', 'fr', 'en', 'es'), cc_public: bool, retou: one(0, 1, 2, 4), embed_sites: str(1000), chat_on: bool, chat_links: bool, chat_wait: int(0, 600), chat_words: str(2000), geo: one('none', 'allow', 'deny'), norm: bool },
+  rd: { xfade: one('entelijan', 'nomal', 'etenn'), xdur: int(0, 12), autocue: bool, noartist: int(0, 600), nosong: int(0, 1440), norm: bool, lufs: int(-24, -8), comp: one('etenn', 'dous', 'radyo', 'fo'), bass: int(-12, 12), treble: int(-12, 12), maxview: int(1, 100000), diskgb: int(1, 100000), bwtb: int(1, 10000), dj_on: bool, rec: bool, djsched: bool, req_on: bool, req_wait: int(0, 240), req_song: int(0, 1440), req_ok: bool, vwa_on: bool, vwa_max: int(10, 120), vote_on: bool, vote_dj: bool, pubopen: bool, autoplay: bool, embed_sites: str(1000), geo: one('none', 'allow', 'deny') },
 };
 const RESTART = { tv: ['fps', 'latency', 'failwait', 'logo_on', 'logo_pos', 'logo_size', 'ticker_on', 'name_on', 'clock_on', 'srt'], rd: ['xfade', 'xdur', 'norm', 'comp', 'bass', 'treble', 'dj_on', 'rec'] };
 const dirty = new Set();
@@ -141,7 +142,7 @@ route('PATCH /api/ch/:ch', { role: 'manager' }, async (cx) => {
   if (o.name || o.slug || RESTART[c.type].some((k) => k in cfg && cfg[k] !== c.cfg[k])) dirty.add(c.id);
   if (c.type === 'tv' && ('ticker' in cfg || 'name' in cfg)) tv.setText(c.id); if (c.type === 'rd') reloadIcecast(); audit(cx, `chanje reglaj ${c.name}`, c.id); return { dirty: dirty.has(c.id) };
 });
-route('DELETE /api/ch/:ch', { role: 'admin' }, async (cx) => { const c = CH(cx); need(cx.body.confirm === c.name, 'Ekri non an egzakteman pou konfime'); await stop(c, true); run('DELETE FROM channels WHERE id=?', c.id); fs.rmSync(path.join(MEDIA, String(c.id)), { recursive: true, force: true }); if (c.type === 'tv') fs.rmSync(tv.dir(c), { recursive: true, force: true }); else reloadIcecast(); audit(cx, `efase ${c.name}`); });
+route('DELETE /api/ch/:ch', { role: 'admin' }, async (cx) => { const c = CH(cx); need(cx.body.confirm === c.name, 'Ekri non an egzakteman pou konfime'); await stop(c, true); run('DELETE FROM channels WHERE id=?', c.id); fs.rmSync(path.join(MEDIA, String(c.id)), { recursive: true, force: true }); if (c.type === 'tv') { fs.rmSync(tv.dir(c), { recursive: true, force: true }); retou.drop(c.id); } else reloadIcecast(); audit(cx, `efase ${c.name}`); });
 route('POST /api/ch/:ch/power', { role: 'manager' }, async (cx) => { const c = CH(cx), a = one('on', 'off', 'restart')(cx.body.do); audit(cx, { on: 'limen', off: 'kanpe', restart: 'rekòmanse' }[a] + ' ' + c.name, c.id); if (a === 'restart') { update('channels', c.id, { enabled: 1 }); await restart(c); } else { update('channels', c.id, { enabled: a === 'on' ? 1 : 0 }); if (a === 'on') await start(channel(c.id)); else await stop(c); } });
 route('PUT /api/ch/:ch/logo', { role: 'manager', raw: 1 }, async (cx) => {
   const c = CH(cx), tmp = path.join(RUN, 'logo-' + crypto.randomBytes(6).toString('hex')); await save(cx.req, tmp, 15e6); const rel = `${c.id}/${crypto.randomBytes(8).toString('hex')}.png`; fs.mkdirSync(path.join(MEDIA, String(c.id)), { recursive: true });
@@ -164,7 +165,7 @@ route('GET /api/ch/:ch/live', {}, (cx) => {
     next: upcoming(c), history: all('SELECT h.*, m.thumb FROM history h LEFT JOIN media m ON m.id=h.media_id WHERE h.channel_id=? AND h.ended IS NOT NULL ORDER BY h.id DESC LIMIT 6', c.id).map((h) => ({ title: h.title, artist: h.artist, started: h.started, d: (h.n1 ?? h.n0) - h.n0, thumb: rd.covers(h.thumb ? { id: h.media_id, thumb: 1 } : null) })),
     programs: picker.upcomingPrograms(c.id, 4), disk: media.used(c.id), month: aud.month(c.id), peak: aud.peak(c.id), vu: s.vu, drop: s.drop, studio: onAir(c.id) || null,
     up: procs.usage(procs.proc((c.type === 'tv' ? 'tv-' : 'radyo-') + c.id) || { id: 'x' }).up, waiting: get(`SELECT COUNT(*) n FROM requests WHERE channel_id=? AND status='wait'`, c.id).n,
-    restreams: c.type === 'tv' ? all('SELECT * FROM restreams WHERE channel_id=?', c.id).map((r) => ({ id: r.id, name: r.name, state: tv.restreamState(r) })) : undefined,
+    restreams: all('SELECT * FROM restreams WHERE channel_id=?', c.id).map((r) => ({ id: r.id, name: r.name, state: tv.restreamState(r) })), voices: c.type === 'rd' ? get(`SELECT COUNT(*) n FROM voices WHERE channel_id=? AND status='new'`, c.id).n : undefined,
     pubs: c.type === 'tv' ? [...s.pubs.values()].map((p) => ({ slot: p.slot, label: tv.LABEL[p.slot], addr: p.addr, started: p.started, tech: p.tech })) : undefined,
     canvas: s.cfg && { w: s.cfg.W, h: s.cfg.H, fps: s.cfg.fps, kb: s.cfg.outs[0].kb },
   };

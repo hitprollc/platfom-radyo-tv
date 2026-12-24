@@ -166,7 +166,7 @@ export async function internal(id, what, body) {
 const byClient = new Map();
 export function iceEvent(kind, b) {
   if (kind === 'add') {
-    const [p, qs] = String(b.mount || '').split('?'), [, slug, name] = p.split('/'), c = channels('rd').find((x) => x.slug === slug); if (!c) return false;
+    const [p, qs] = String(b.mount || '').split('?'), [, slug, name] = p.split('/'), c = channels('rd').find((x) => x.slug === slug); if (!c) return false; if (new URLSearchParams(qs).get('k') === secret('internal')) return true; // videyo radyo a, li pa yon koutè
     const ip = new URLSearchParams(qs).get('ip') || b.ip, o = outputs(c.id).find((x) => x.name === name);
     if (!allowed(c, ip) || aud.isBanned(c.id, ip) || aud.countOf(c.id) >= c.cfg.maxview) return false;
     const ses = aud.open(c, { ip, ua: b.agent, ref: b.referer, quality: name }); ses.kbps = o?.bitrate || 128; ses.ice = b.client; ses.mount = p; byClient.set(b.client, ses.sid); return true;

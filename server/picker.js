@@ -40,14 +40,20 @@ export function pickFrom(pl, cfg, avoid, t, rnd = Math.random) {
   if (pl.ordering === 'shuffle') {
     // Tout tit yo pase yon fwa anvan youn repete.
     let bag = (st.bag || []).filter((id) => L.some((m) => m.id === id));
-    if (!bag.length) { bag = L.map((m) => m.id); for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; } }
+    if (!bag.length) { bag = L.map((m) => m.id);
+      if (cfg.vote_dj && L.length > 3) { // Gou koutè yo: sa yo renmen pase de fwa nan chak tou, sa yo pa renmen pase yon fwa sou twa.
+        const s = scores(L); bag = bag.filter((id) => (s.get(id) || 0) > -3 || rnd() < 1 / 3).concat(L.filter((m) => s.get(m.id) >= 3).map((m) => m.id)); if (!bag.length) bag = L.map((m) => m.id);
+      }
+      for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; } }
     const cand = bag.map((id) => L.find((m) => m.id === id));
-    const m = best(cand, cfg, avoid, t); bag = bag.filter((id) => id !== m.id);
+    const m = best(cand, cfg, avoid, t); bag.splice(bag.indexOf(m.id), 1);
     update('playlists', pl.id, { state: JSON.stringify({ ...st, bag }) }); return m;
   }
   const mix = [...L].sort(() => rnd() - .5);
   return best(mix, cfg, avoid, t);
 }
+
+const scores = (L) => new Map(all('SELECT v.media_id id, SUM(v.v) s FROM votes v JOIN media m ON m.id=v.media_id WHERE m.channel_id=? GROUP BY v.media_id', L[0].channel_id).map((r) => [r.id, r.s]));
 
 function best(cand, cfg, avoid, t) {
   const na = (cfg.noartist || 0) * 60, ns = (cfg.nosong || 0) * 60, ids = new Set(avoid.map((m) => m.id)), arts = new Set(avoid.map((m) => m.artist.toLowerCase()).filter(Boolean));
@@ -125,6 +131,13 @@ export function addNext(chId, mediaId, last = false) {
   const next = r.b == null ? (r.a ?? 1) - 1 : r.b + .0001;
   insert('queue', { channel_id: chId, media_id: m.id, src: 'manual', manual: 1, pos: last ? (r.c ?? 0) + 1 : next });
   return true;
+}
+
+/** Mete yon vwa jis apre yon tit nan fil la. De vwazen li yo bloke nan plas yo. after=0: jis apre sa k ap jwe a. */
+export function addAfter(chId, mediaId, after) {
+  const Q = listQueue(chId), i = after ? Q.findIndex((q) => q.qid === after) : -1; if (after && i < 0) return false;
+  const a = Q[i]?.pos ?? (Q[0]?.pos ?? 1) - 2, b = Q[i + 1]?.pos ?? a + 2; for (const q of [Q[i], Q[i + 1]]) if (q) run('UPDATE queue SET manual=1 WHERE id=?', q.qid);
+  insert('queue', { channel_id: chId, media_id: mediaId, src: 'manual', manual: 1, pos: (a + b) / 2 }); return true;
 }
 
 export function startHistory(chId, m, n) {

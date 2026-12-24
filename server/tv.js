@@ -8,6 +8,8 @@ import { all, now, log, setting } from './db.js';
 import { channel, channels, outputs, byKey, local, TZ } from './channels.js';
 import { Proc, proc } from './proc.js';
 import * as picker from './picker.js';
+import * as rd from './radio.js';
+import * as radvid from './radvid.js';
 import * as aud from './audience.js';
 import { fire } from './hooks.js';
 import { addMedia, exec, probe } from './media.js';
@@ -57,7 +59,7 @@ export async function stopTv(id, forget) {
 }
 export async function restartTv(id) { await stopTv(id); return startTv(id); }
 export const startAll = () => Promise.all(channels('tv').map((c) => startTv(c.id)));
-const tell = (id, m) => { const c = proc(eid(id))?.child; if (c?.connected) c.send(m); };
+export const tell = (id, m) => { const c = proc(eid(id))?.child; if (c?.connected) c.send(m); };
 export const skip = (id) => tell(id, { do: 'skip' });
 export const flush = (id) => { const s = state(id); if (s.pending) s.pending = null; tell(id, { do: 'flush' }); };
 export const setText = (id) => writeText(channel(id));
@@ -114,16 +116,16 @@ export function syncSrt(id) {
 
 // ───────────── Rezo sosyal ─────────────
 export function syncRestreams(id) {
-  const c = channel(id), s = state(id); if (!c) return;
+  const c = channel(id); if (!c) return; const tv = c.type === 'tv', s = tv ? state(id) : rd.state(id); if (tv && !s.cfg) return;
   for (const r of all('SELECT * FROM restreams WHERE channel_id=?', id)) {
     const k = 'rezo-' + r.id, p = proc(k), on = r.enabled && c.enabled && (r.mode === 'all' || s.live), sig = r.url + r.key; if (p && (!on || p.sig !== sig)) { p.stop(true); if (!on) continue; } else if (p || !on) continue;
-    const top = path.join(dir(c), s.cfg.outs[0].name, 'index.m3u8'), out = r.key ? r.url.replace(/\/+$/, '') + '/' + r.key : r.url;
+    const top = tv ? path.join(dir(c), s.cfg.outs[0].name, 'index.m3u8') : radvid.top(id), out = r.key ? r.url.replace(/\/+$/, '') + '/' + r.key : r.url;
     if (!fs.existsSync(top)) continue; // motè a fèk limen
     const n = new Proc(k, { title: r.name, sub: 'Rezo sosyal', channel: id, cmd: 'ffmpeg', args: ['-v', 'error', '-nostdin', '-stats', '-re', '-live_start_index', '-2', '-i', top, '-map', '0:v:0', '-map', '0:a:0', '-c', 'copy', '-bsf:a', 'aac_adtstoasc', '-max_muxing_queue_size', '2048', '-f', 'flv', out], onLine: (l) => { if (/time=/.test(l)) n.flow = Date.now(); } });
     n.sig = sig; n.start();
   }
 }
-setInterval(() => { for (const c of channels('tv')) if (c.enabled && state(c.id).cfg) syncRestreams(c.id); }, 4000).unref();
+setInterval(() => { for (const c of channels()) syncRestreams(c.id); }, 4000).unref();
 export function restreamState(r) { const p = proc('rezo-' + r.id); return !r.enabled ? 'off' : !p ? 'wait' : p.child && p.flow && Date.now() - p.flow < 15000 ? 'ok' : p.fails ? 'err' : 'start'; }
 export const restreamError = (r) => (proc('rezo-' + r.id)?.lastLine || '').replaceAll(r.key || '\0', '•••').slice(0, 160);
 

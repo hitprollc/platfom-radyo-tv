@@ -42,7 +42,7 @@ export const Logo = ({ bg = 'var(--ac)', fg = '#fff' }) => html`<svg aria-hidden
 export function playHls(v, src, o) {
   const play = () => (o?.ok ? o.ok() : v.play().catch(() => {})); let t;
   if (window.Hls?.isSupported()) {
-    const x = new Hls({ liveSyncDurationCount: 2, liveMaxLatencyDurationCount: 8, backBufferLength: 20 }); let tries = 0;
+    const x = new Hls({ liveSyncDurationCount: 2, liveMaxLatencyDurationCount: 8, backBufferLength: 20, ...o?.conf }); let tries = 0;
     x.on(Hls.Events.MANIFEST_PARSED, () => { tries = 0; o?.levels?.(x.levels.map((l) => ({ height: l.height }))); play(); });
     x.on(Hls.Events.ERROR, (_, d) => { if (!d.fatal) return; if (o?.fail && d.type !== Hls.ErrorTypes.MEDIA_ERROR && ++tries > 1) return o.fail(); clearTimeout(t); t = setTimeout(() => (d.type === Hls.ErrorTypes.MEDIA_ERROR ? x.recoverMediaError() : x.loadSource(src)), 2500); });
     x.loadSource(src); x.attachMedia(v); const stop = () => { clearTimeout(t); x.destroy(); }; stop.hls = x; return stop;

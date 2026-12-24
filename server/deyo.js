@@ -50,7 +50,7 @@ export async function fetchTo(c, key, file) { const tmp = file + '.pati', r = aw
 
 // ───────────── Travay la ─────────────
 const conf = () => { const c = setting('s3'); return c?.bucket ? c : null; }, S = { busy: '', p: 0, err: '' };
-const pre = (c) => (c.prefix ? c.prefix + '/' : ''), localMedia = () => all('SELECT file, thumb, vod_file FROM media UNION ALL SELECT logo, NULL, NULL FROM channels').flatMap((m) => [m.file, m.thumb, m.vod_file]).filter(Boolean);
+const pre = (c) => (c.prefix ? c.prefix + '/' : ''), localMedia = () => all('SELECT file, thumb, vod_file FROM media UNION ALL SELECT logo, NULL, NULL FROM channels UNION ALL SELECT image, file, NULL FROM (SELECT image, NULL file FROM banners UNION ALL SELECT NULL, file FROM voices)').flatMap((m) => [m.file, m.thumb, m.vod_file]).filter(Boolean);
 async function job(name, fn) { if (S.busy) throw new Err(409, 'Yon kopi ap fèt deja'); Object.assign(S, { busy: name, p: 0, err: '' }); try { const r = await fn(conf()); return r; } catch (e) { S.err = e.message; log('ERÈ', 'kopi', 'Kopi deyò a: ' + e.message); throw e; } finally { S.busy = ''; } }
 export const send = () => job('voye', async (c) => {
   const P = pre(c), dbs = await list(c, P + 'reglaj/'), last = backup.list()[0], keep = setting('bk_keep') || 14;

@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { RUN, HLS, MEDIA, ROOT, PORT, API_PORT, ICE_PORT, RTMP_PORT } from './config.js';
+import { DATA, RUN, HLS, MEDIA, ROOT, PORT, API_PORT, ICE_PORT, RTMP_PORT } from './config.js';
 import { secret, log } from './db.js';
 import { channels, outputs } from './channels.js';
 import { Proc, proc } from './proc.js';
@@ -26,6 +26,7 @@ http {
     proxy_http_version 1.1; proxy_set_header Host $http_host; proxy_set_header X-Real-IP $remote_addr; proxy_set_header X-Forwarded-Proto $xproto; proxy_set_header Connection $conn; proxy_set_header Upgrade $http_upgrade;
     location ^~ /internal/ { return 404; }
     location ~ ^/hls/.+\\.(ts|m4s|mp4)$ { root ${path.dirname(HLS)}; rewrite ^/hls/(.*)$ /${path.basename(HLS)}/$1 break; add_header Access-Control-Allow-Origin *; add_header Cache-Control "public, max-age=60"; }
+    location ~ ^/retou/\\d+/[\\w.-]+\\.ts$ { root ${DATA}; add_header Access-Control-Allow-Origin *; add_header Cache-Control "public, max-age=60"; }
     location ^~ /static/ { alias ${ROOT}/web/; add_header Cache-Control "public, max-age=300"; }
     location ^~ /_media/ { internal; alias ${MEDIA}/; }
     location ~ ^/listen/([a-z0-9-]+)/([A-Za-z0-9._-]+)$ { proxy_pass http://127.0.0.1:${ICE_PORT}/$1/$2?ip=$remote_addr; proxy_buffering off; proxy_read_timeout 1h; proxy_set_header Connection ''; proxy_set_header Referer $http_referer; add_header Access-Control-Allow-Origin * always; add_header Cache-Control "no-store" always; add_header X-Accel-Buffering no; }

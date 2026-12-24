@@ -1,4 +1,7 @@
 import http from 'node:http';
+import fs from 'node:fs';
+import { pipeline } from 'node:stream/promises';
+import { Transform } from 'node:stream';
 import crypto from 'node:crypto';
 import { get, run, now } from './db.js';
 import { sha } from './crypt.js';
@@ -19,6 +22,8 @@ export async function readBody(req, max = 1e6) {
   if ((req.headers['content-type'] || '').includes('urlencoded')) return Object.fromEntries(new URLSearchParams(s));
   try { const j = JSON.parse(s); return j && typeof j === 'object' ? j : {}; } catch { throw new Err(400, 'Done yo pa bon'); }
 }
+/** Ekri kò demann lan nan yon fichye, ak yon limit gwosè. */
+export async function readRaw(req, file, max) { let n = 0; const lim = new Transform({ transform(d, _, cb) { n += d.length; cb(n > max ? new Err(413, 'Fichye a twò gwo') : null, d); } }); try { await pipeline(req, lim, fs.createWriteStream(file)); } catch (e) { fs.rmSync(file, { force: true }); throw e; } if (!n) { fs.rmSync(file, { force: true }); throw new Err(400, 'Fichye a vid'); } return n; }
 export const cookie = (req, n) => (req.headers.cookie || '').split(/;\s*/).find((c) => c.startsWith(n + '='))?.slice(n.length + 1);
 
 export function userOf(req) {

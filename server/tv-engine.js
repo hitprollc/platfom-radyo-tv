@@ -132,6 +132,15 @@ function pull() {
   }
   onSwitch('slate'); return { v: slate, a: null };
 }
+// ───────────── Banyè ─────────────
+let ban = null;
+/** Kole banyè a sou yon kopi imaj la. k: 0 → 1 pandan l ap antre oswa soti. */
+function stamp(src) {
+  const t = Date.now(), B = ban; if (B.end && t >= B.end + 400) { ban = null; return src; } let k = Math.min(1, (t - B.t0) / 400); if (B.end && t > B.end) k = Math.max(0, 1 - (t - B.end) / 400); k = k * k * (3 - 2 * k);
+  const out = Buffer.from(src), { w, h, x, y, d } = B, n = w * h, cn = n / 4, dx = B.slide === 'l' ? Math.round(-w * (1 - k) / 2) * 2 : 0, fade = B.slide === 'l' ? 256 : Math.round(k * 256);
+  const plane = (from, pw, ph, px, py, off, step, W2, base) => { for (let r = 0; r < ph; r++) { let i = from + r * pw, a = n + cn * 2 + r * step * w, o = base + (py + r) * W2 + px + off; for (let c = 0; c < pw; c++, i++, a += step, o++) { if (px + off + c < 0) continue; const al = (d[a] * fade) >> 8; if (al > 250) out[o] = d[i]; else if (al) out[o] = (d[i] * al + out[o] * (255 - al)) / 255; } } };
+  plane(0, w, h, x, y, dx, 1, W, 0); plane(n, w / 2, h / 2, x / 2, y / 2, dx / 2, 2, W / 2, W * H); plane(n + cn, w / 2, h / 2, x / 2, y / 2, dx / 2, 2, W / 2, W * H * 5 / 4); return out;
+}
 function tick() {
   ticks++;
   if (E.v.writableLength > FB * 12) { drop++; return; } // ankodè a twò lou pou sèvè a
@@ -140,7 +149,7 @@ function tick() {
     a = Buffer.from(a); for (let i = 0; i < SPF; i++) for (let c = 0; c < 2; c++) { const o = i * 4 + c * 2; a.writeInt16LE(Math.round(a.readInt16LE(o) * i / SPF), o); } lastWas = shown;
   }
   if (ticks % 3 === 0) { let m = 0; for (let o = 0; o < AB; o += 32) m = Math.max(m, Math.abs(a.readInt16LE(o))); vu = Math.max(m / 32768, vu * .8); }
-  E.v.write(f.v); E.a.write(a);
+  E.v.write(ban ? stamp(f.v) : f.v); E.a.write(a);
 }
 startEnc(); say({ ev: 'up' });
 const t0 = process.hrtime.bigint(); let n = 0;
@@ -158,6 +167,10 @@ process.on('message', (m) => {
   if (m.do === 'skip') { if (cur) { say({ ev: 'end', tq: cur.tq }); cur.kill(); cur = null; } }
   if (m.do === 'flush') { nxt?.kill(); nxt = null; asked = 0; }
   if (m.do === 'live') { liveList = m.list; }
+  if (m.do === 'banye') {
+    if (!m.on) { if (ban) ban.end = Math.min(ban.end || Infinity, Date.now()); return; }
+    try { const d = fs.readFileSync(m.on.file); if (d.length === m.on.w * m.on.h * 2.5 && m.on.x + m.on.w <= W && m.on.y + m.on.h <= H) ban = { ...m.on, d, t0: Date.now(), end: m.secs ? Date.now() + m.secs * 1000 : 0, slide: m.slide }; } catch (e) { say({ ev: 'err', msg: 'Banyè: ' + e.message }); }
+  }
 });
 function quit() { if (closing) return; closing = true; for (const s of [cur, nxt, live, spare]) s?.kill(); E.v.end(); E.a.end(); E.p.on('close', () => process.exit(0)); setTimeout(() => { E.p.kill('SIGKILL'); process.exit(0); }, 2500); }
 process.on('SIGTERM', quit); process.on('disconnect', quit);
