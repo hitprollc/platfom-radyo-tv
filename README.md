@@ -74,7 +74,9 @@ Lanse kòmand sa yo nan dosye `platfom` la.
 - Rekòmanse: `docker compose restart app`
 - Mete ajou: dekonprese nouvo vèsyon an sou menm dosye a, epi `sudo bash install.sh`. Done yo pa touche.
 - Chanje domèn: `sudo bash install.sh lòt.egzanp.com`
-- Kopi sekou: panel la fè yon kopi reglaj yo chak jou. Li **pa** gen fichye medya yo. Pou yon kopi konplè, kopye dosye `data` a.
+- Kopi sekou: panel la fè yon kopi reglaj yo chak jou sou sèvè a. Nan paj Kopi sekou, mete yon sèvis S3 (Backblaze B2, Cloudflare R2, Wasabi, AWS) pou kopi a ak tout fichye medya yo ale deyò sèvè a tou.
+- Remonte sou yon nouvo sèvè: enstale platfòm nan, mete menm sèvis S3 la nan paj Kopi sekou, epi klike "Remete depi kopi deyò a". Reglaj, kont ak medya yo tounen.
+- Yon moun pèdi telefòn li ak kòd 2 etap yo: yon administratè etenn li nan Itilizatè ak wòl. Si se sèl administratè a: `docker compose exec app node server/deetap.js imel@egzanp.com`
 
 ## Kijan li fèt
 

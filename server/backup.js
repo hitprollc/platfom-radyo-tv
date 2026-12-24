@@ -17,4 +17,5 @@ export function stage(file) {
   try { if (t.prepare('PRAGMA integrity_check').get().integrity_check !== 'ok' || !t.prepare(`SELECT 1 FROM sqlite_master WHERE name='channels'`).get()) throw new Error('Kopi a gen erè'); } finally { t.close(); }
   fs.copyFileSync(p, path.join(DATA, 'remete.db'));
 }
-let last = ''; setInterval(() => { if (setting('bk_auto') === false) return; const l = local(), k = l.date; if (l.min >= 180 && l.min < 185 && last !== k && (setting('bk_every') !== 'semen' || l.day === 0)) { last = k; try { make(); } catch (e) { log('ERÈ', 'kopi', e.message); } } }, 60000).unref();
+let auto = null; export const afterAuto = (fn) => { auto = fn; };
+let last = ''; setInterval(() => { if (setting('bk_auto') === false) return; const l = local(), k = l.date; if (l.min >= 180 && l.min < 185 && last !== k && (setting('bk_every') !== 'semen' || l.day === 0)) { last = k; try { make(); auto?.(); } catch (e) { log('ERÈ', 'kopi', e.message); } } }, 60000).unref();

@@ -18,6 +18,7 @@ import * as procs from './proc.js';
 import * as backup from './backup.js';
 import * as hooks from './hooks.js';
 import { reloadIcecast } from './infra.js';
+import { pass2, off } from './deetap.js';
 import { onAir } from './studio.js';
 
 const need = (c, m, s = 400) => { if (!c) throw new Err(s, m); };
@@ -102,16 +103,17 @@ route('POST /api/login', { pub: 1 }, async (cx) => {
   const e = String(cx.body.email || '').toLowerCase().trim(); limit('in' + cx.ip, 15, 600); limit('in' + e, 10, 600);
   const u = get('SELECT * FROM users WHERE email=? AND enabled=1', e), ok = await verify(String(cx.body.pass || ''), u?.pass || 's1$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=');
   if (!ok || !u) { log('AVÈTI', 'itilizatè', `Koneksyon echwe pou ${e.slice(0, 80)} depi ${cx.ip}`); throw new Err(401, 'Imèl oswa modpas la pa bon'); }
+  if (u.totp) { if (!cx.body.code) return { two: true }; if (!pass2(u, cx.body.code)) { log('AVÈTI', 'itilizatè', `Move kòd 2 etap pou ${e} depi ${cx.ip}`); throw new Err(401, 'Kòd la pa bon'); } }
   login(cx.req, cx.res, u); log('ENFO', 'itilizatè', `${u.name} konekte`);
 });
 route('POST /api/logout', {}, (cx) => { run('DELETE FROM sessions WHERE hash=?', sha(cookie(cx.req, 'sid') || '')); cx.res.setHeader('set-cookie', 'sid=; Path=/; Max-Age=0'); });
 route('POST /api/me/pass', {}, async (cx) => { limit('pw' + cx.user.id, 10, 600); const u = get('SELECT * FROM users WHERE id=?', cx.user.id); need(await verify(String(cx.body.old || ''), u.pass), 'Ansyen modpas la pa bon'); checkPass(cx.body.pass); update('users', u.id, { pass: await hash(cx.body.pass) }); run('DELETE FROM sessions WHERE user_id=? AND hash<>?', u.id, sha(cookie(cx.req, 'sid') || '')); });
 
-route('GET /api/users', { role: 'admin' }, () => all('SELECT id,email,name,role,channels,enabled,created,last_login FROM users ORDER BY id').map((u) => ({ ...u, channels: JSON.parse(u.channels) })));
+route('GET /api/users', { role: 'admin' }, () => all(`SELECT id,email,name,role,channels,enabled,created,last_login,totp<>'' two FROM users ORDER BY id`).map((u) => ({ ...u, channels: JSON.parse(u.channels) })));
 const userIn = async (b, old) => { const o = {}; if (b.email !== undefined || !old) o.email = rx(/^\S+@\S+\.\S+$/, 'Imèl la pa bon')(b.email).toLowerCase(); if (b.name !== undefined || !old) o.name = str(80, 1)(b.name); if (b.role !== undefined || !old) o.role = one('admin', 'manager', 'dj', 'viewer')(b.role); if (b.channels !== undefined) o.channels = JSON.stringify([].concat(b.channels).map(Number).filter((x) => channel(x))); if (b.enabled !== undefined) o.enabled = bool(b.enabled); if (b.pass || !old) { checkPass(b.pass); o.pass = await hash(b.pass); } return o; };
 const lastAdmin = (id) => need(get(`SELECT COUNT(*) n FROM users WHERE role='admin' AND enabled=1 AND id<>?`, id).n > 0, 'Fòk rete omwen yon administratè', 409);
 route('POST /api/users', { role: 'admin' }, async (cx) => { const o = await userIn(cx.body); need(!get('SELECT 1 FROM users WHERE email=?', o.email), 'Imèl sa a deja gen yon kont', 409); const id = insert('users', { ...o, created: now() }); audit(cx, `kreye kont ${o.email}`); return { id }; });
-route('PATCH /api/users/:id', { role: 'admin' }, async (cx) => { const u = get('SELECT * FROM users WHERE id=?', +cx.p.id); need(u, 'Kont lan pa egziste', 404); const o = await userIn(cx.body, u); if ((o.role && o.role !== 'admin') || o.enabled === 0) if (u.role === 'admin') lastAdmin(u.id); update('users', u.id, o); if (o.pass || o.enabled === 0) run('DELETE FROM sessions WHERE user_id=?', u.id); audit(cx, `modifye kont ${u.email}`); });
+route('PATCH /api/users/:id', { role: 'admin' }, async (cx) => { const u = get('SELECT * FROM users WHERE id=?', +cx.p.id); need(u, 'Kont lan pa egziste', 404); const o = await userIn(cx.body, u); if ((o.role && o.role !== 'admin') || o.enabled === 0) if (u.role === 'admin') lastAdmin(u.id); update('users', u.id, o); if (cx.body.two === false && u.totp) off(u.id); if (o.pass || o.enabled === 0) run('DELETE FROM sessions WHERE user_id=?', u.id); audit(cx, `modifye kont ${u.email}`); });
 route('DELETE /api/users/:id', { role: 'admin' }, (cx) => { const u = get('SELECT * FROM users WHERE id=?', +cx.p.id); need(u, 'Kont lan pa egziste', 404); if (u.role === 'admin') lastAdmin(u.id); run('DELETE FROM users WHERE id=?', u.id); audit(cx, `efase kont ${u.email}`); });
 route('GET /api/apikeys', { role: 'manager' }, (cx) => all('SELECT id,name,prefix,created,last_used FROM apikeys WHERE user_id=? ORDER BY id DESC', cx.user.id));
 route('POST /api/apikeys', { role: 'manager' }, (cx) => { const k = 'pk_' + crypto.randomBytes(24).toString('base64url'); insert('apikeys', { name: str(80, 1)(cx.body.name), hash: sha(k), prefix: k.slice(0, 7), user_id: cx.user.id, created: now() }); audit(cx, 'kreye yon kle API'); return { key: k }; });

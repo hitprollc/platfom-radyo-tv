@@ -41,6 +41,10 @@ CREATE TABLE logs(id INTEGER PRIMARY KEY, t INTEGER, level TEXT, src TEXT, chann
 CREATE INDEX logs_t ON logs(channel_id, id);
 `, `
 CREATE TABLE captions(id INTEGER PRIMARY KEY, media_id INTEGER NOT NULL REFERENCES media(id) ON DELETE CASCADE, src TEXT NOT NULL, lang TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'wait', error TEXT NOT NULL DEFAULT '', model TEXT NOT NULL DEFAULT '', cues TEXT NOT NULL DEFAULT '[]', pos REAL NOT NULL DEFAULT 0, public INTEGER NOT NULL DEFAULT 0, edited INTEGER NOT NULL DEFAULT 0, created INTEGER, updated INTEGER, UNIQUE(media_id, lang));
+`, `
+ALTER TABLE users ADD COLUMN totp TEXT NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN totp_last INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE users ADD COLUMN totp_codes TEXT NOT NULL DEFAULT '[]';
 `];
 
 const ver = db.prepare('PRAGMA user_version').get().user_version;

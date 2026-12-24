@@ -1,14 +1,20 @@
 {
   "name": "platfom",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "description": "Platfòm radyo ak TV",
-  "engines": { "node": ">=22.13" },
-  "scripts": { "start": "node server/index.js", "test": "node --test tests/*.test.js" },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test tests/*.test.js"
+  },
   "dependencies": {
     "@ip-location-db/geo-whois-asn-country-mmdb": "^2.3.2026061719",
     "mmdb-lib": "^3.0.5",
+    "qrcode-generator": "^2.0.4",
     "ws": "^8.23.4"
   }
 }
