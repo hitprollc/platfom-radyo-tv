@@ -1,0 +1,93 @@
+// Tout sa piblik la ka wè san kont: sit yo, player yo, HLS, chat, demann, podkas.
+import fs from 'node:fs';
+import path from 'node:path';
+import { ROOT } from './config.js';
+import { all, get, run, insert, now, setting } from './db.js';
+import { bySlug, channel, channels, outputs, TZ } from './channels.js';
+import { route, Err, limit, accel, send, userOf, can } from './http.js';
+import * as aud from './audience.js';
+import * as tv from './tv.js';
+import * as rd from './radio.js';
+import * as picker from './picker.js';
+import { allowed } from './geo.js';
+
+/** Apèsi nan panel la: yon moun nan ekip la, li pa konte kòm odyans. */
+const staff = (cx, c) => { if (!cx.q.has('p') || !c) return false; const u = userOf(cx.req); return !!u && can(u, c.id, 'viewer'); };
+const CHS = (cx, type) => { const c = bySlug(cx.p.slug); if (!c || (type && c.type !== type) || (!c.cfg.pubopen && !staff(cx, c))) throw new Err(404, 'Chèn sa a pa egziste'); return c; };
+const guard = (c, ip) => { if (!allowed(c, ip)) throw new Err(451, 'Chèn sa a pa disponib nan zòn ou'); if (aud.isBanned(c.id, ip)) throw new Err(403, 'Koneksyon ou fèmen pou yon ti moman'); };
+const base = (cx) => `${cx.req.headers['x-forwarded-proto'] || 'http'}://${cx.req.headers['x-forwarded-host'] || cx.req.headers.host}`;
+const xml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '');
+const cors = (res) => res.setHeader('access-control-allow-origin', '*');
+
+route('GET /hls/:slug/live.m3u8', { pub: 1 }, (cx) => {
+  const c = CHS(cx, 'tv'); guard(c, cx.ip); cors(cx.res); const preview = staff(cx, c); if (!preview && aud.countOf(c.id) >= c.cfg.maxview) throw new Err(503, 'Chèn nan plen. Eseye ankò talè.');
+  let m; try { m = fs.readFileSync(path.join(tv.dir(c), 'master.m3u8'), 'utf8'); } catch { throw new Err(404, 'Siyal la poko pare'); }
+  const sid = [...crypto.getRandomValues(new Uint8Array(9))].map((b) => b.toString(36).padStart(2, '0')).join('');
+  send(cx.res, 200, m.replace(/^(?!#)(\S+)$/gm, preview ? '$1?p=1' : `$1?s=${sid}`), 'application/vnd.apple.mpegurl'); return cx.res;
+});
+route('GET /hls/:slug/:v/index.m3u8', { pub: 1 }, (cx) => {
+  const c = CHS(cx, 'tv'), v = cx.p.v.replace(/[^a-z0-9]/gi, ''), sid = (cx.q.get('s') || cx.ip + v).slice(0, 60), o = outputs(c.id).find((x) => x.name === v), kb = o ? o.bitrate + o.abitrate : 0;
+  if (staff(cx, c)) { cors(cx.res); try { send(cx.res, 200, fs.readFileSync(path.join(tv.dir(c), v, 'index.m3u8')), 'application/vnd.apple.mpegurl'); } catch { throw new Err(404, 'Siyal la poko pare'); } return cx.res; }
+  let s = aud.session(sid); if (!s || s.ch !== c.id) { guard(c, cx.ip); s = aud.open(c, { ip: cx.ip, ua: cx.req.headers['user-agent'], ref: cx.req.headers.referer, quality: v, sid }); s.hls = true; }
+  aud.touch(s, v, kb); cors(cx.res); let t; try { t = fs.readFileSync(path.join(tv.dir(c), v, 'index.m3u8')); } catch { throw new Err(404, 'Siyal la poko pare'); }
+  send(cx.res, 200, t, 'application/vnd.apple.mpegurl'); return cx.res;
+});
+
+const nowOf = (c) => { const s = c.type === 'tv' ? tv.state(c.id) : rd.state(c.id), l = s.live, o = s.on; return l ? { live: true, title: l.title, artist: c.type === 'rd' ? l.name : '', started: l.started } : o ? { title: o.title, artist: o.artist, started: o.started, duration: o.duration, thumb: rd.covers(o) } : null; };
+const card = (c) => ({ slug: c.slug, name: c.name, descr: c.descr, type: c.type, logo: c.logo ? `/api/pub/logo/${c.id}` : null, viewers: aud.countOf(c.id), now: nowOf(c), up: c.enabled });
+const brand = () => ({ name: setting('brand') || 'Tanbou', tv: setting('accent_tv') || '#cf4c10', rd: setting('accent_rd') || '#1976d2', tz: TZ() });
+route('GET /api/pub/site/:type', { pub: 1 }, (cx) => ({ brand: brand(), channels: channels(cx.p.type).filter((c) => c.cfg.pubopen && c.enabled).map(card) }));
+route('GET /api/pub/ch/:slug', { pub: 1 }, (cx) => {
+  const c = CHS(cx), tvc = c.type === 'tv'; cors(cx.res);
+  return { ...card(c), brand: brand(), t: now(), blocked: !allowed(c, cx.ip), autoplay: c.cfg.autoplay, chat: tvc && c.cfg.chat_on, req: !tvc && c.cfg.req_on,
+    src: tvc ? `/hls/${c.slug}/live.m3u8` : outputs(c.id).filter((o) => o.enabled).map((o) => ({ name: `${o.codec.toUpperCase()}, ${o.bitrate} kbps`, url: `/listen/${c.slug}/${o.name}` })),
+    programs: picker.upcomingPrograms(c.id, 6).map((p) => ({ title: p.title, from: p.from, to: p.to, on: p.on })),
+    history: tvc ? [] : all(`SELECT h.title, h.artist, h.started, h.media_id, m.thumb FROM history h LEFT JOIN media m ON m.id=h.media_id WHERE h.channel_id=? AND h.ended IS NOT NULL AND h.src<>'jingle' ORDER BY h.id DESC LIMIT 6`, c.id).map((h) => ({ title: h.title, artist: h.artist, t: h.started, thumb: rd.covers(h.thumb && { id: h.media_id, thumb: 1 }) })),
+    vods: tvc && c.cfg.vodopen ? all(`SELECT id,title,duration,created,views,thumb FROM media WHERE channel_id=? AND vod=1 AND vod_file IS NOT NULL ORDER BY created DESC LIMIT 24`, c.id).map((m) => ({ ...m, thumb: rd.covers(m), url: `/vod/${m.id}.mp4` })) : [],
+    podcasts: tvc ? [] : all(`SELECT e.id,e.title,e.descr,e.created,m.duration,m.id mid,m.thumb FROM episodes e JOIN media m ON m.id=e.media_id WHERE e.channel_id=? AND e.public=1 AND m.status='ok' ORDER BY e.id DESC LIMIT 30`, c.id).map((e) => ({ id: e.id, title: e.title, descr: e.descr, t: e.created, duration: e.duration, thumb: rd.covers(e.thumb && { id: e.mid, thumb: 1 }), url: `/podkas/${e.id}/son` })) };
+});
+route('GET /api/pub/now/:slug', { pub: 1 }, (cx) => { const c = CHS(cx); cors(cx.res); return { ...card(c), t: now() }; });
+route('GET /api/pub/thumb/:id', { pub: 1 }, (cx) => { const m = get('SELECT thumb FROM media WHERE id=?', +cx.p.id); if (!m?.thumb) throw new Err(404, 'Pa jwenn'); accel(cx.res, m.thumb, 'image/jpeg'); return cx.res; });
+route('GET /api/pub/logo/:id', { pub: 1 }, (cx) => { const c = channel(cx.p.id); if (!c?.logo) throw new Err(404, 'Pa jwenn'); accel(cx.res, c.logo, 'image/png'); return cx.res; });
+route('GET /vod/:id.mp4', { pub: 1 }, (cx) => { const m = get('SELECT * FROM media WHERE id=? AND vod=1 AND vod_file IS NOT NULL', +cx.p.id), c = m && channel(m.channel_id); if (!c || !c.cfg.vodopen || !c.cfg.pubopen) throw new Err(404, 'Pa jwenn'); guard(c, cx.ip); if (!cx.req.headers.range || /bytes=0-/.test(cx.req.headers.range)) run('UPDATE media SET views=views+1 WHERE id=?', m.id); accel(cx.res, m.vod_file, 'video/mp4'); return cx.res; });
+
+// Chat
+const recent = new Map();
+route('GET /api/pub/ch/:slug/chat', { pub: 1 }, (cx) => { const c = CHS(cx, 'tv'); if (!c.cfg.chat_on) return []; const a = +cx.q.get('after') || 0; return all('SELECT id,name,text,t,staff,hidden FROM (SELECT * FROM chat WHERE channel_id=? AND hidden=0 AND id>? ORDER BY id DESC LIMIT 60) ORDER BY id', c.id, a); });
+route('POST /api/pub/ch/:slug/chat', { pub: 1 }, (cx) => {
+  const c = CHS(cx, 'tv'); if (!c.cfg.chat_on) throw new Err(403, 'Chat la fèmen'); guard(c, cx.ip); limit('chat' + cx.ip, 20, 60);
+  const name = String(cx.body.name || '').trim().slice(0, 30), text = String(cx.body.text || '').trim().slice(0, 300); if (!name || !text) throw new Err(400, 'Ekri non ou ak yon mesaj');
+  if (get(`SELECT 1 FROM blocks WHERE channel_id=? AND kind='chat' AND value=?`, c.id, cx.ip)) throw new Err(403, 'Ou pa ka ekri nan chat sa a');
+  const k = c.id + cx.ip, w = c.cfg.chat_wait * 1000 - (Date.now() - (recent.get(k) || 0)); if (w > 0) throw new Err(429, `Tann ${Math.ceil(w / 1000)} s anvan pwochen mesaj la`);
+  if (c.cfg.chat_links && /(https?:\/\/|www\.|\b[a-z0-9-]+\.(com|net|org|io|ht|xyz|info|ru|me)\b)/i.test(text)) throw new Err(400, 'Lyen pa pèmèt nan chat la');
+  const bad = c.cfg.chat_words.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean); if (bad.some((b) => (name + ' ' + text).toLowerCase().includes(b))) throw new Err(400, 'Mesaj sa a gen yon mo ki entèdi');
+  recent.set(k, Date.now()); if (recent.size > 5000) recent.clear(); return { id: insert('chat', { channel_id: c.id, name, text, ip: cx.ip, t: now() }) };
+});
+
+// Demann chante
+route('GET /api/pub/ch/:slug/songs', { pub: 1 }, (cx) => { const c = CHS(cx, 'rd'); if (!c.cfg.req_on) return []; const q = `%${(cx.q.get('q') || '').replace(/[%_]/g, '')}%`; return all(`SELECT DISTINCT m.id,m.title,m.artist,m.thumb FROM media m JOIN playlist_items i ON i.media_id=m.id JOIN playlists p ON p.id=i.playlist_id WHERE m.channel_id=? AND m.status='ok' AND p.enabled=1 AND p.ad=0 AND p.type IN ('std','sched') AND (m.title LIKE ? OR m.artist LIKE ?) ORDER BY m.title LIMIT 8`, c.id, q, q).map((m) => ({ ...m, thumb: rd.covers(m) })); });
+route('POST /api/pub/ch/:slug/request', { pub: 1 }, (cx) => {
+  const c = CHS(cx, 'rd'), g = c.cfg; if (!g.req_on) throw new Err(403, 'Demann yo fèmen'); guard(c, cx.ip);
+  const m = get(`SELECT DISTINCT m.id, m.last_play FROM media m JOIN playlist_items i ON i.media_id=m.id JOIN playlists p ON p.id=i.playlist_id WHERE m.id=? AND m.channel_id=? AND m.status='ok' AND p.enabled=1 AND p.ad=0 AND p.type IN ('std','sched')`, +cx.body.id, c.id); if (!m) throw new Err(404, 'Chante sa a pa disponib');
+  const l = get('SELECT created FROM requests WHERE channel_id=? AND ip=? ORDER BY id DESC LIMIT 1', c.id, cx.ip), w = l ? g.req_wait * 60 - (now() - l.created) : 0; if (w > 0) throw new Err(429, `Ou ka fè yon lòt demann nan ${Math.ceil(w / 60)} minit`);
+  if (now() - (m.last_play || 0) < g.req_song * 60) throw new Err(409, 'Chante sa a fèk jwe. Chwazi yon lòt.'); if (get(`SELECT 1 FROM requests WHERE channel_id=? AND media_id=? AND status IN ('wait','ok')`, c.id, m.id)) throw new Err(409, 'Yon moun deja mande chante sa a');
+  insert('requests', { channel_id: c.id, media_id: m.id, who: String(cx.body.who || '').trim().slice(0, 40) || 'Anonim', ip: cx.ip, status: g.req_ok ? 'wait' : 'ok', created: now() }); if (!g.req_ok) picker.replan(c.id); return { wait: g.req_ok };
+});
+
+// Podkas
+route('GET /podkas/:id/son', { pub: 1 }, (cx) => { const e = get('SELECT e.id, m.file, m.channel_id FROM episodes e JOIN media m ON m.id=e.media_id WHERE e.id=? AND e.public=1', +cx.p.id); if (!e) throw new Err(404, 'Pa jwenn'); if (!cx.req.headers.range || /bytes=0-/.test(cx.req.headers.range)) run('UPDATE episodes SET plays=plays+1 WHERE id=?', e.id); accel(cx.res, e.file, { '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.opus': 'audio/ogg' }[path.extname(e.file)] || 'application/octet-stream'); return cx.res; });
+route('GET /podkas/:slug.xml', { pub: 1 }, (cx) => { const c = CHS(cx, 'rd'), b = base(cx), E = all('SELECT e.*, m.size, m.duration, m.file FROM episodes e JOIN media m ON m.id=e.media_id WHERE e.channel_id=? AND e.public=1 ORDER BY e.id DESC', c.id); send(cx.res, 200, `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel><title>${xml(c.name)}</title><link>${b}/radyo/${c.slug}</link><description>${xml(c.descr || c.name)}</description><language>ht</language>${c.logo ? `<itunes:image href="${b}/api/pub/logo/${c.id}"/>` : ''}${E.map((e) => `<item><title>${xml(e.title)}</title><description>${xml(e.descr)}</description><pubDate>${new Date(e.created * 1000).toUTCString()}</pubDate><guid isPermaLink="false">${c.slug}-${e.id}</guid><enclosure url="${b}/podkas/${e.id}/son" length="${e.size}" type="audio/mpeg"/><itunes:duration>${Math.round(e.duration)}</itunes:duration></item>`).join('')}</channel></rss>`, 'application/rss+xml; charset=utf-8'); return cx.res; });
+// Lis pou VLC ak lòt player
+route('GET /lis/:slug.m3u', { pub: 1 }, (cx) => { const c = CHS(cx), b = base(cx), n = c.name.replace(/[\r\n]/g, ' '); send(cx.res, 200, '#EXTM3U\n' + (c.type === 'tv' ? `#EXTINF:-1,${n}\n${b}/hls/${c.slug}/live.m3u8\n` : outputs(c.id).filter((o) => o.enabled).map((o) => `#EXTINF:-1,${n} (${o.bitrate} kbps)\n${b}/listen/${c.slug}/${o.name}\n`).join('')), 'audio/x-mpegurl; charset=utf-8'); return cx.res; });
+route('GET /lis/:slug.pls', { pub: 1 }, (cx) => { const c = CHS(cx, 'rd'), b = base(cx), O = outputs(c.id).filter((o) => o.enabled); send(cx.res, 200, `[playlist]\nNumberOfEntries=${O.length}\n` + O.map((o, i) => `File${i + 1}=${b}/listen/${c.slug}/${o.name}\nTitle${i + 1}=${c.name.replace(/[\r\n]/g, ' ')}\nLength${i + 1}=-1\n`).join(''), 'audio/x-scpls; charset=utf-8'); return cx.res; });
+route('GET /epg/:slug.xml', { pub: 1 }, (cx) => { const c = CHS(cx), f = (t) => new Date(t * 1000).toISOString().replace(/[-:T]/g, '').slice(0, 14) + ' +0000'; send(cx.res, 200, `<?xml version="1.0" encoding="UTF-8"?>\n<tv><channel id="${c.slug}"><display-name>${xml(c.name)}</display-name></channel>${picker.upcomingPrograms(c.id, 60).map((p) => `<programme start="${f(p.from)}" stop="${f(p.to)}" channel="${c.slug}"><title>${xml(p.title)}</title></programme>`).join('')}</tv>`, 'application/xml; charset=utf-8'); return cx.res; });
+
+// Paj HTML yo
+const CSP = "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; worker-src 'self' blob:; connect-src 'self' ws: wss:; font-src 'self'; object-src 'none'; base-uri 'none'";
+const page = (file, title) => (cx, frame = "'none'") => { cx.res.setHeader('content-security-policy', `${CSP}; frame-ancestors ${frame}`); cx.res.setHeader('cache-control', 'no-cache'); send(cx.res, 200, fs.readFileSync(path.join(ROOT, 'web', file), 'utf8').replaceAll('%BRAND%', xml(title || brand().name)), 'text/html; charset=utf-8'); return cx.res; };
+const panel = page('panel.html'), site = page('site.html');
+route('GET /', { pub: 1 }, (cx) => { cx.res.writeHead(302, { location: '/panel' }); cx.res.end(); return cx.res; });
+route('GET /panel', { pub: 1 }, panel);
+for (const p of ['/tv', '/radyo', '/tv/:slug', '/radyo/:slug']) route('GET ' + p, { pub: 1 }, (cx) => site(cx));
+route('GET /embed/:slug', { pub: 1 }, (cx) => { const c = CHS(cx), S = c.cfg.embed_sites.split(/[\s,]+/).filter((s) => /^[a-z0-9.*-]+$/i.test(s)); return site(cx, S.length ? "'self' " + S.flatMap((s) => [`https://${s}`, `http://${s}`]).join(' ') : '*'); });
+route('GET /favicon.ico', { pub: 1 }, (cx) => { send(cx.res, 200, fs.readFileSync(path.join(ROOT, 'web/icon.svg')), 'image/svg+xml'); return cx.res; });

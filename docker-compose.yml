@@ -1,0 +1,35 @@
+name: platfom
+services:
+  app:
+    build: .
+    image: platfom:latest
+    restart: unless-stopped
+    environment:
+      SETUP_CODE: ${SETUP_CODE:-}
+    volumes:
+      - ./data:/data
+    tmpfs:
+      - /hls:uid=1000,gid=1000,size=${HLS_SIZE:-1g}
+    ports:
+      - "1935:1935"            # OBS ak lòt ankodè (RTMP)
+      - "8100-8119:8100-8119"  # DJ yo (Icecast)
+      - "9000-9019:9000-9019/udp" # SRT
+    stop_grace_period: 25s
+    ulimits:
+      nofile: 65536
+    logging: &logging
+      options: { max-size: 10m, max-file: "3" }
+  web:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      SITE: ${SITE:-:80}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./data-caddy:/data
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    depends_on: [app]
+    logging: *logging

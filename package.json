@@ -1,0 +1,14 @@
+{
+  "name": "platfom",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Platfòm radyo ak TV",
+  "engines": { "node": ">=22.13" },
+  "scripts": { "start": "node server/index.js", "test": "node --test tests/*.test.js" },
+  "dependencies": {
+    "@ip-location-db/geo-whois-asn-country-mmdb": "^2.3.2026061719",
+    "mmdb-lib": "^3.0.5",
+    "ws": "^8.23.4"
+  }
+}

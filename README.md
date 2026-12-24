@@ -1,0 +1,60 @@
+# Platfòm radyo ak TV
+
+Yon sèl sistèm pou chèn TV ak estasyon radyo pa ou, sou pwòp sèvè ou. Espas TV a ak espas radyo a separe.
+
+## Sa w bezwen
+
+| | Radyo sèlman | Radyo ak 1 chèn TV (720p + 480p) | Plizyè chèn TV oswa 1080p |
+|---|---|---|---|
+| Nwayo | 2 | 4 | 8 oswa plis |
+| Memwa | 2 GB | 4 GB | 8 GB oswa plis |
+
+Chif sa yo se yon estimasyon. Paj "Sante sèvè a" montre vrè itilizasyon an.
+
+- Yon VPS oswa yon sèvè cloud ak Ubuntu 22.04 / 24.04 oswa Debian 12.
+- Yon non domèn, tankou `live.egzanp.com`, ki montre sou adrès IP sèvè a (yon anrejistreman DNS tip A). San li, tout bagay mache sof kamera ak mikwo nan navigatè a, paske yo mande HTTPS.
+- Bann pasant: chak moun k ap gade nan 720p pran anviwon 1,3 GB pa èdtan. Chak moun k ap koute nan 192 kbps pran anviwon 0,09 GB pa èdtan.
+
+## Enstale
+
+1. Voye fichye a sou sèvè a: `scp platfom.tar.gz root@IP_SÈVÈ_A:`
+2. Konekte: `ssh root@IP_SÈVÈ_A`
+3. Lanse:
+
+```
+tar xzf platfom.tar.gz && cd platfom && sudo bash install.sh live.egzanp.com
+```
+
+Lè l fini, li montre adrès panel la ak yon **kòd enstalasyon**. Louvri panel la, mete kòd la, epi kreye kont ou.
+
+Si founisè a gen yon pare-feu pa l (AWS, Google Cloud, Oracle, Hetzner...), louvri pò sa yo tou:
+
+| Pò | Pou ki sa |
+|---|---|
+| 80, 443 TCP (443 UDP tou) | Panel, sit piblik, siyal yo |
+| 1935 TCP | OBS ak lòt ankodè (RTMP) |
+| 8100 rive 8119 TCP | DJ yo (BUTT, Mixxx) |
+| 9000 rive 9019 UDP | SRT |
+
+## Premye pa yo
+
+1. **TV:** kreye yon chèn, ale nan Fichye videyo, trennen videyo ou yo. Chèn nan kòmanse pou kont li.
+2. **Live:** paj Antre live bay sèvè a ak kle a pou OBS. Oswa itilize Estidyo videyo nan navigatè a.
+3. **Radyo:** kreye yon estasyon, mete mizik nan Medya. AutoDJ a kòmanse pou kont li.
+4. **Non ak koulè:** Administrasyon, Reglaj platfòm nan.
+
+## Jere l
+
+Lanse kòmand sa yo nan dosye `platfom` la.
+
+- Gade jounal la: `docker compose logs -f app`
+- Rekòmanse: `docker compose restart app`
+- Mete ajou: dekonprese nouvo vèsyon an sou menm dosye a, epi `sudo bash install.sh`. Done yo pa touche.
+- Chanje domèn: `sudo bash install.sh lòt.egzanp.com`
+- Kopi sekou: panel la fè yon kopi reglaj yo chak jou. Li **pa** gen fichye medya yo. Pou yon kopi konplè, kopye dosye `data` a.
+
+## Kijan li fèt
+
+`server/` se sèvè Node la ak motè yo. `web/` se panel la ak sit piblik yo, san okenn etap konstriksyon. Li itilize lojisyèl lib: FFmpeg, Liquidsoap, Icecast ak Nginx. Done yo nan `data/platfom.db` (SQLite) ak `data/media`.
+
+Tès: `npm ci && npm test` (Node 22.13 oswa pi nouvo).

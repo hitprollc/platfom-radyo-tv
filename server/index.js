@@ -1,0 +1,55 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { WebSocketServer } from 'ws';
+import { API_PORT, PORT, ROOT, RUN } from './config.js';
+import { get, setting, secret, log } from './db.js';
+import { channel } from './channels.js';
+import { server, route, can, userOf, Err, send } from './http.js';
+import { startInfra } from './infra.js';
+import * as tv from './tv.js';
+import * as rd from './radio.js';
+import * as media from './media.js';
+import * as procs from './proc.js';
+import * as aud from './audience.js';
+import { studio } from './studio.js';
+import './api.js';
+import './public.js';
+
+// Yon live ki te koupe paske sèvè a te etenn: nou sove sa ki te deja anrejistre a.
+for (const f of fs.readdirSync(RUN)) {
+  const p = path.join(RUN, f), r = /^rec-(?:tv-)?(\d+)-/.exec(f), c = r && channel(r[1]);
+  if (c && fs.statSync(p).size > 200000) media.addMedia(c, p, { title: 'Live rekipere ' + new Date(fs.statSync(p).mtimeMs).toISOString().slice(0, 16).replace('T', ' '), folder: 'Anrejistreman', src: 'live' });
+  else if (/^(up|logo|rec)-/.test(f)) fs.rmSync(p, { force: true });
+}
+if (!get('SELECT 1 FROM users LIMIT 1') && !setting('setup_code')) setting('setup_code', process.env.SETUP_CODE || crypto.randomBytes(5).toString('hex'));
+
+// Apèl entèn: Nginx, Icecast ak Liquidsoap. Nginx bloke chemen sa a pou deyò.
+const tok = secret('internal'), inn = { pub: 1 }, chk = (cx) => { if (cx.p.tok !== tok || cx.req.headers['x-real-ip']) throw new Err(404, 'Pa jwenn'); };
+route('POST /internal/:tok/rtmp/on', inn, (cx) => { chk(cx); if (!tv.rtmpOn(cx.body)) throw new Err(403, 'non'); });
+route('POST /internal/:tok/rtmp/off', inn, (cx) => { chk(cx); tv.rtmpOff(cx.body); });
+route('POST /internal/:tok/ice/:kind', inn, (cx) => { chk(cx); if (rd.iceEvent(cx.p.kind, cx.body)) cx.res.setHeader('icecast-auth-user', '1'); else cx.res.setHeader('icecast-auth-message', 'non'); });
+for (const m of ['GET', 'POST']) route(m + ' /internal/:tok/rd/:id/:what', inn, async (cx) => { chk(cx); const [s, b = ''] = await rd.internal(+cx.p.id, cx.p.what, cx.body || {}); send(cx.res, s, b, 'text/plain; charset=utf-8'); return cx.res; });
+
+if (process.env.DEV) route('GET /static/:a', inn, (cx) => stat(cx, cx.p.a));
+if (process.env.DEV) route('GET /static/:d/:a', inn, (cx) => stat(cx, cx.p.d + '/' + cx.p.a));
+function stat(cx, f) { const p = path.join(ROOT, 'web', f); if (!p.startsWith(ROOT) || !fs.existsSync(p)) throw new Err(404, 'Pa jwenn'); send(cx.res, 200, fs.readFileSync(p), { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' }[path.extname(f)]); return cx.res; }
+
+const wss = new WebSocketServer({ noServer: true, maxPayload: 32e6 });
+server.on('upgrade', (req, sock, head) => {
+  const m = /^\/api\/ch\/(\d+)\/studio$/.exec(req.url.split('?')[0]), u = m && userOf(req), c = m && channel(m[1]), o = req.headers.origin;
+  if (!c || !can(u, c.id, 'dj') || (o && new URL(o).host !== (req.headers['x-forwarded-host'] || req.headers.host)) || !c.enabled) return sock.end('HTTP/1.1 403 Forbidden\r\n\r\n');
+  wss.handleUpgrade(req, sock, head, (ws) => studio(ws, c, u));
+});
+
+let bye = false;
+async function shutdown(code) { if (bye) return; bye = true; log('ENFO', 'sistèm', 'Platfòm nan ap etenn'); aud.sample(); aud.closeAll(); server.close(); await procs.stopAll(); process.exit(code); }
+process.on('SIGTERM', () => shutdown(0)); process.on('SIGINT', () => shutdown(0)); process.on('platfom:restart', () => shutdown(75));
+process.on('unhandledRejection', (e) => { console.error(e); log('ERÈ', 'sistèm', e?.message || e); });
+
+server.listen(API_PORT, '127.0.0.1', async () => {
+  startInfra(); media.resume(); await tv.startAll(); rd.startAll();
+  setInterval(() => tv.tickHard((id) => rd.skip(id).catch(() => {})), 2000);
+  log('ENFO', 'sistèm', `Platfòm nan limen sou pò ${PORT}`);
+  if (setting('setup_code')) console.log(`\n  ══════════════════════════════════════\n   KÒD ENSTALASYON: ${setting('setup_code')}\n  ══════════════════════════════════════\n`);
+});
