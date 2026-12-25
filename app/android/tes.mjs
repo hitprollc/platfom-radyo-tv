@@ -14,8 +14,11 @@ const see = async (re, ms = 30000) => { const end = Date.now() + ms; let L; do {
 const tap = async (re, ms) => { const e = await see(re, ms); S(`input tap ${e.x} ${e.y}`); await nap(900); }, ok = (x) => console.log('✓', x);
 const shade = async (re, ms = 40000) => { S('cmd statusbar expand-notifications'); try { return await see(re, ms); } finally { shot('notifikasyon'); } }, hide = () => S('cmd statusbar collapse');
 
+/** Yon chan ka disparèt yon ti moman sou yon telefòn similye ki chaje: ekran an vid, oswa Android mande tann yon aplikasyon ki lant. */
+const field = async (box) => { for (let i = 0; i < 20; i++) { const f = box(); if (f) return f; const L = ui(), w = L.find((z) => /^(Wait|Attendre)$/.test(z.t)); console.log('… chan an poko la:', L.map((z) => z.t).filter(Boolean).join(' | ').slice(0, 200) || 'ekran vid'); if (w) S(`input tap ${w.x} ${w.y}`); await nap(1500); } shot('PA-JWENN'); throw new Error('chan pou ekri a pa parèt'); };
+
 /** Ekri nan yon chan pa ti moso: yon telefòn similye ki lant pèdi lèt, kidonk nou verifye epi nou rekòmanse si sa nesesè. */
-const write = async (i, text) => { const box = () => ui().filter((z) => z.c.endsWith('EditText'))[i]; for (let n = 0; n < 4; n++) { const f = box(); S(`input tap ${f.x} ${f.y}`); await nap(1500); S('input keyevent 123'); if (n) S('input keyevent ' + Array(80).fill(67).join(' ')); for (const part of text.match(/.{1,5}/g)) { S(`input text '${part}'`); await nap(350); } await nap(1200); if (box()?.t.length === text.length) return; } throw new Error(`chan ${i}: ${box()?.t}`); };
+const write = async (i, text) => { const box = () => ui().filter((z) => z.c.endsWith('EditText'))[i]; for (let n = 0; n < 4; n++) { const f = await field(box); S(`input tap ${f.x} ${f.y}`); await nap(1500); S('input keyevent 123'); if (n) S('input keyevent ' + Array(80).fill(67).join(' ')); for (const part of text.match(/.{1,5}/g)) { S(`input text '${part}'`); await nap(350); } await nap(1200); if (box()?.t.length === text.length) return; } throw new Error(`chan ${i}: ${box()?.t}`); };
 
 // ── Yon platfòm ak yon radyo ki gen mizik, epi yon TV ──
 const ck = (await J('POST', '/api/setup', { code: SETUP, name: 'Admin', email: 'admin@example.com', pass: 'yonlongmodpas', brand: 'Tanbou' })).ck.split(';')[0], C = { cookie: ck };
