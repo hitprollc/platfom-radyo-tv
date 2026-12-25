@@ -27,7 +27,7 @@ for (let i = 0; i < 60; i++) { L = await api('GET', '/channels'); if (L.every((c
 
 // ── App la: enstale, louvri, konekte ak IP epi verifye anprent lan ──
 adb('install', '-r', '-g', 'app/android/out/admin.apk'); S(`cmd locale set-app-locales ${PKG} --locales fr-FR || true`); S('logcat -c'); S(`am start -W -n ${PKG}/.Paj`); await nap(4000); ok('app la louvri');
-const fr = await see(/Ajouter un serveur|Ajoute yon sèvè|Add a server/, 60000); shot('akèy'); S(`input tap ${fr.x} ${fr.y}`); await see(/^(Connecter|Se connecter|Konekte|Connect|Sign in|Log in)$/);
+const fr = await see(/Connecter mon serveur|Konekte sèvè mwen|Connect my server/, 60000); shot('akèy'); S(`input tap ${fr.x} ${fr.y}`); await see(/^(Connecter|Se connecter|Konekte|Connect|Sign in|Log in)$/);
 const F = ui().filter((z) => z.c.endsWith('EditText')); if (F.length !== 2) throw new Error('2 chan: ' + JSON.stringify(F)); await write(0, '10.0.2.2:8443'); await write(1, key); S('input keyevent 66');
 await see(/Vérifier le serveur|Verifye sèvè a|Check the server/, 30000); const want = sh('sudo', 'openssl', 'x509', '-in', 'data/tls/cert.pem', '-noout', '-fingerprint', '-sha256').split('=')[1].replace(/[:\s]/g, ''); if (!ui().map((z) => z.t.replace(/\s/g, '')).join('').includes(want)) throw new Error('anprent lan pa menm'); shot('anprent'); ok('anprent sètifika a se vrè a');
 await tap(/C.est la même|Se menm nan|It matches/); try { await see(/Rasin FM|Kilti TV/, 60000); } catch { S('am force-stop ' + PKG); S(`am start -W -n ${PKG}/.Paj`); await see(/Rasin FM|Kilti TV/, 120000); } // yon telefòn similye ki lant pa toujou reponn sou premye kou a await nap(5000); shot('chèn'); ok('konekte ak IP, HTTPS, san domèn');
@@ -41,7 +41,7 @@ await part('koute ak gade', async () => {
   const D = (re) => (z) => re.test(z.t.trim());
   await see(new RegExp(tv.name)); r2 = await listen(tv); shot('tv'); console.log(r2 ? '✓' : '✗', 'TV a jwe nan app la');
   await tap(D(/^(Radio|Radyo)$/)); await see(new RegExp(rd.name)); await tap(D(/^(Écouter|Koute|Listen)$/)); r1 = await listen(rd); shot('radyo'); console.log(r1 ? '✓' : '✗', 'radyo a jwe nan app la');
-  await tap(D(/^(Outils|Zouti|Tools)$/)); shot('zouti'); await tap(D(/^(Serveur|Sèvè|Server)$/)); await see(/Processeur|Pwosesè|Processor/); shot('sèvè');
+  await tap(D(/^(Outils|Zouti|Tools)$/)); shot('zouti'); await tap(D(/^(Serveur|Sèvè|Server)($|\s*\d)/)); await see(/Processeur|Pwosesè|Processor/); shot('sèvè');
 });
 
 // ── Alèt touswit: motè radyo a tonbe pandan app la fèmen ──

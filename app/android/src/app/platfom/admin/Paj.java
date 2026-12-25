@@ -158,7 +158,7 @@ public final class Paj extends Activity {
         case "anprent": main.post(() -> kle(id, a.optString("t"))); break;
         case "alèt?": bg(id, () -> new JSONObject().put("mode", Kof.plan(Paj.this).optString("mode", "non"))); break;
         case "alèt": main.post(() -> alet(id, a)); break;
-        case "monte": main.post(() -> { filId = id; filA = a; try { startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES, new String[] {"video/*", "audio/*"}), FICHYE); } catch (ActivityNotFoundException e) { err(id, e); } }); break;
+        case "monte": main.post(() -> { filId = id; filA = a; try { startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES, a.optString("kind").equals("imaj") ? new String[] {"image/*"} : new String[] {"video/*", "audio/*"}), FICHYE); } catch (ActivityNotFoundException e) { err(id, e); } }); break;
         case "louvri": main.post(() -> { ale(Uri.parse(a.optString("url"))); ok(id, true); }); break;
         case "pins": pins.clear(); JSONArray L = a.optJSONArray("L"); for (int i = 0; L != null && i < L.length(); i++) { JSONObject s = L.optJSONObject(i); if (!s.optString("pin").isEmpty()) pins.put(Uri.parse(s.optString("url")).getAuthority(), s.optString("pin")); } ok(id, true); break;
         case "tèm": main.post(() -> tem(a.optBoolean("fonse"))); break;
@@ -204,7 +204,7 @@ public final class Paj extends Activity {
     String name = "fichye";
     long size = -1;
     try (Cursor c = getContentResolver().query(u, new String[] {OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE}, null, null, null)) { if (c != null && c.moveToFirst()) { if (!c.isNull(0)) name = c.getString(0); if (!c.isNull(1)) size = c.getLong(1); } }
-    HttpURLConnection c = Rezo.open(a.getString("url") + "?name=" + Uri.encode(name), a.optString("pin"), 120000);
+    HttpURLConnection c = Rezo.open(a.getString("url") + (a.getString("url").contains("?") ? "&" : "?") + "name=" + Uri.encode(name), a.optString("pin"), 120000);
     try (InputStream in = getContentResolver().openInputStream(u)) {
       c.setRequestMethod("PUT");
       c.setDoOutput(true);
