@@ -12,6 +12,9 @@ mem=$(awk '/MemTotal/{print int($2/1024)}' /proc/meminfo); cpu=$(nproc)
 
 if ! docker compose version >/dev/null 2>&1; then
   say "M ap enstale Docker"
+  # Yon sèvè ki fèk limen ap fè pwòp mizajou l: tann li lage apt anvan.
+  mkdir -p /etc/apt/apt.conf.d; echo 'DPkg::Lock::Timeout "600";' > /etc/apt/apt.conf.d/99platfom-tann
+  for _ in $(seq 60); do pgrep -x 'apt-get|dpkg|unattended-upgr' >/dev/null || break; sleep 5; done
   command -v curl >/dev/null || { apt-get update -q && apt-get install -yq curl; }
   t=$(mktemp); curl -fsSL https://get.docker.com -o "$t"; sh "$t"; rm -f "$t"
 fi
