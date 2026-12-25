@@ -50,8 +50,13 @@ test('CORS: API a louvri pou app la, men sesyon panel la pa janm pase', async ()
 });
 test('fichye app la: 4 lang, bon JavaScript, epi anyen deyò dosye a', async () => {
   const h = await call({}, 'GET', '/app/'); assert.equal(h.s, 200); assert.match(h.h.get('content-security-policy'), /default-src 'none'/); assert.ok(!/ on\w+=|<script>/.test(h.b));
-  for (const l of ['ht', 'fr', 'en', 'es']) for (const f of ['app.js', 'nat.js', 'eskane.js', 'voye.js', ...fs.readdirSync(new URL('../app/www/', import.meta.url)).filter((x) => x.startsWith('ek-'))]) { const r = await call({}, 'GET', `/app/l/${l}/${f}`); assert.equal(r.s, 200); parse(r.b, { ecmaVersion: 'latest', sourceType: 'module' }); if (f === 'ek-sis.js') assert.ok(r.b.includes({ ht: 'Ajoute yon sèvè', fr: 'Ajouter un serveur', en: 'Add a server', es: 'Añadir un servidor' }[l])); }
+  for (const l of ['ht', 'fr', 'en', 'es']) for (const f of ['voye.js', ...fs.readdirSync(new URL('../app/www/', import.meta.url)).filter((x) => x.endsWith('.js') && x !== 'boot.js')]) { const r = await call({}, 'GET', `/app/l/${l}/${f}`); assert.equal(r.s, 200); parse(r.b, { ecmaVersion: 'latest', sourceType: 'module' }); if (f === 'ek-sis.js') assert.ok(r.b.includes({ ht: 'Ajoute yon sèvè', fr: 'Ajouter un serveur', en: 'Add a server', es: 'Añadir un servidor' }[l])); }
   for (const f of ['vendor/hls.js', 'vendor/preact.js', 'vendor/jsqr.js', 'app.css', 'geist.woff2', 'boot.js', 'ikon-192.png', 'app.webmanifest']) assert.equal((await call({}, 'GET', '/app/' + f)).s, 200, f); for (const f of ['..%2fserver%2fapp.js', 'l/fr/..%2f..%2fserver%2fdb.js', 'db.js']) assert.equal((await call({}, 'GET', '/app/' + f)).s, 404, f);
+});
+test('pakè Android la: chak fichye yon modil rele la tou bon', () => {
+  const out = path.join(tmp, 'pake'); execFileSync(process.execPath, [new URL('../app/bati.mjs', import.meta.url).pathname, out]); const all = fs.readdirSync(out, { recursive: true }).map(String); let n = 0;
+  for (const f of all.filter((x) => x.endsWith('.js') && !x.startsWith('vendor'))) for (const m of fs.readFileSync(path.join(out, f), 'utf8').matchAll(/(?:from |import |new URL\()'(\.[^']+)'/g)) { n++; assert.ok(fs.existsSync(path.join(out, path.dirname(f), m[1])), `${f} rele ${m[1]}, men li pa nan pakè a`); }
+  assert.ok(n > 100, String(n));
 });
 test('tèks ki sou evènman yo: app la konnen tout kalite evènman sèvè a', () => {
   const s = fs.readFileSync(new URL('../app/android/src/app/platfom/admin/Avi.java', import.meta.url), 'utf8'), w = fs.readFileSync(new URL('../app/www/ek-sis.js', import.meta.url), 'utf8'), plan = /T: \{([\s\S]*?)\} \}\);/.exec(w)[1];
