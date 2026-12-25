@@ -82,3 +82,18 @@ video,canvas.pv{background:#000;display:block;width:100%}
 .tb{border-bottom:1px solid var(--tln,transparent)}.bb{border-top:1px solid var(--tln,transparent)}.tb .f{border:1px solid var(--tln,#fff)}
 .lgp{height:32px;border:1px solid var(--ln);border-radius:min(var(--rb,7px),12px);background:var(--s1);color:inherit;padding:0 8px;font:inherit;font-size:13px;cursor:pointer;max-width:100%}.sd .lgp{background:transparent;border-color:color-mix(in srgb,currentColor 30%,transparent)}.lgp option{color:#1c2330;background:#fff}
 .ch h2.g:not(.el){min-width:min-content}
+/* Premye pa yo: akèy ak gid */
+.ak{display:grid;gap:26px;max-width:940px;width:100%;margin:clamp(8px,5vh,56px) auto 0}.ak header{display:grid;gap:8px}.ak h1{font-size:clamp(27px,4.4vw,40px);line-height:1.12;letter-spacing:-.02em;text-wrap:balance}.ak header p{color:var(--mu)}
+.app .ak1,.app .ak1>b,.app .aki{color:#fff}.app .akb{color:#20242e}
+.akl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:16px}
+.ak1{display:grid;gap:10px;justify-items:start;align-content:start;text-align:left;padding:24px;border:0;border-radius:var(--rc,14px);color:#fff;cursor:pointer;min-height:232px;transition:transform .18s ease,box-shadow .18s ease}.ak1.tv{background:linear-gradient(150deg,#b8400b,#7d2706)}.ak1.rd{background:linear-gradient(150deg,#1565b8,#0a3a78)}
+.ak1:hover{transform:translateY(-3px);box-shadow:0 14px 30px #0004}.ak1>b{font-size:23px;font-weight:750;letter-spacing:-.01em}.aki{display:grid;place-items:center;width:58px;height:58px;border-radius:16px;background:#ffffff26}.akx{line-height:1.5;color:#fffffff0}.akb{margin-top:auto;display:inline-flex;align-items:center;gap:8px;background:#fff;color:#20242e;border-radius:9px;min-height:44px;padding:0 16px;font-weight:700}
+.gid,.rd .gid{border-top:4px solid var(--ac)}.gh{display:flex;align-items:flex-start;gap:12px;padding:16px 18px 12px}.gh h2{font-size:19px;font-weight:700}.gh0{border-color:transparent;background:none;color:var(--mu);margin:-4px -8px 0 0}
+.gb{display:block;height:6px;margin:0 18px;border-radius:9px;background:var(--s2);overflow:hidden}.gb i{display:block;height:100%;border-radius:9px;background:var(--ac);transition:width .3s}
+.gid ol{list-style:none;margin:0;padding:8px 18px 12px}.gid li{display:flex;align-items:center;gap:14px;padding:13px 0}.gid li+li{border-top:1px solid var(--ln)}.gid li b{font-weight:650;font-size:16px}.gid li .gb{margin-inline:0}
+.gn{display:grid;place-items:center;width:32px;height:32px;flex:none;border-radius:50%;border:2px solid var(--ln);font-weight:700;color:var(--mu)}.gid li.on .gn{border-color:var(--ac);color:var(--lk)}.gid li.ok .gn{background:#1d7f4b;border-color:#1d7f4b;color:#fff}.gid li.ok b{color:var(--mu);font-weight:550}
+@media(max-width:640px){.gid li{flex-wrap:wrap}.gid li .g{flex:1 1 calc(100% - 46px)}.gid li>.b{width:100%;min-height:44px;margin-left:46px}.ak1{min-height:0}}
+@media(prefers-reduced-motion:reduce){.ak1,.ak1:hover{transform:none;transition:none}}
+.pvh{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;color:#fff;text-align:center;font-size:16px}.pvh .b{min-height:44px;padding-inline:18px}
+/* Sou telefòn, mikwo ak antèn nan vini anvan platin yo. */
+@media(max-width:940px){.kon>.gd:last-child{order:-1}}

@@ -76,3 +76,10 @@ test('webhook: li eseye ankò lè sit la tonbe, epi li sispann', async () => {
   code = 500; hooks.fire(R, 'live', { on: false }); await wait(() => Q().length === 1); for (let i = 0; i < 9; i++) await hooks.retry(db.now() + 90000); assert.equal(Q().length, 0); assert.equal(n, 3 + 6); code = 400; hooks.fire(R, 'live', { on: true }); await wait(() => n === 10); assert.equal(Q().length, 0); S.close();
 });
 test('jounal: chak demann yon kle', async () => { const k = await key({ name: 'jounal' }); await k('GET', '/channels'); await k('GET', '/nope'); await new Promise((ok) => setTimeout(ok, 50)); const L = (await call(A, 'GET', '/api/kle-jounal')).b.filter((r) => r.key_name === 'jounal'); assert.deepEqual(L.map((r) => r.status), [404, 200]); assert.ok(!JSON.stringify(L).includes(k.key)); assert.equal((await k('GET', '/../kle-jounal')).s, 403); });
+test('limit espas la pa janm depase plas ki lib sou disk la, epi gid 3 etap la swiv sa ki fèt', async () => {
+  const c = ch.createChannel({ type: 'tv', name: 'Gid' }), G = c.id ?? c, live = async () => (await call(A, 'GET', `/api/ch/${G}/live`)).b, s = fs.statfsSync(tmp);
+  db.run('UPDATE channels SET cfg=json_set(cfg,?,?) WHERE id=?', '$.diskgb', 100000, G); let L = await live();
+  assert.ok(L.diskmax > 0 && L.diskmax <= s.bavail * s.bsize, 'limit la ' + L.diskmax); assert.deepEqual(L.start, { media: 0, work: 0, live: false });
+  db.run('UPDATE channels SET cfg=json_set(cfg,?,?) WHERE id=?', '$.diskgb', 1, G); assert.equal((await live()).diskmax, 1e9);
+  db.insert('history', { channel_id: G, title: 'An dirèk', src: 'live', started: 1 }); assert.equal((await live()).start.live, true);
+});
