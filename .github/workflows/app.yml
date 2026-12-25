@@ -38,7 +38,6 @@ jobs:
       - name: Enstale platfòm nan pou app la ka konekte sou li
         run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends ffmpeg && sudo HTTPS_PORT=8443 bash install.sh </dev/null
       - name: Sèvi ak app la
-        continue-on-error: true
         run: node app/android/tes.mjs "$(sudo sed -n 's/^SETUP_CODE=//p' .env)"
       - if: always()
         uses: actions/upload-artifact@v4
