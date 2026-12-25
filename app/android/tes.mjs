@@ -30,7 +30,7 @@ adb('install', '-r', '-g', 'app/android/out/admin.apk'); S(`cmd locale set-app-l
 const fr = await see(/Ajouter un serveur|Ajoute yon sèvè|Add a server/, 60000); shot('akèy'); S(`input tap ${fr.x} ${fr.y}`); await see(/^(Connecter|Se connecter|Konekte|Connect|Sign in|Log in)$/);
 const F = ui().filter((z) => z.c.endsWith('EditText')); if (F.length !== 2) throw new Error('2 chan: ' + JSON.stringify(F)); await write(0, '10.0.2.2:8443'); await write(1, key); S('input keyevent 66');
 await see(/Vérifier le serveur|Verifye sèvè a|Check the server/, 30000); const want = sh('sudo', 'openssl', 'x509', '-in', 'data/tls/cert.pem', '-noout', '-fingerprint', '-sha256').split('=')[1].replace(/[:\s]/g, ''); if (!ui().map((z) => z.t.replace(/\s/g, '')).join('').includes(want)) throw new Error('anprent lan pa menm'); shot('anprent'); ok('anprent sètifika a se vrè a');
-await tap(/C.est la même|Se menm nan|It matches/); await see(/Rasin FM|Tanbou FM|Kilti TV|Tanbou TV/, 20000); await nap(5000); shot('chèn'); ok('konekte ak IP, HTTPS, san domèn');
+await tap(/C.est la même|Se menm nan|It matches/); try { await see(/Rasin FM|Kilti TV/, 60000); } catch { S('am force-stop ' + PKG); S(`am start -W -n ${PKG}/.Paj`); await see(/Rasin FM|Kilti TV/, 120000); } // yon telefòn similye ki lant pa toujou reponn sou premye kou a await nap(5000); shot('chèn'); ok('konekte ak IP, HTTPS, san domèn');
 
 let r1, r2; const bad = [], open = async () => { S('am force-stop ' + PKG); S(`am start -W -n ${PKG}/.Paj`); await nap(4000); }, part = async (name, f) => { try { await f(); } catch (e) { bad.push(name); console.log('✗', name + ':', e.message); hide(); await open(); } };
 

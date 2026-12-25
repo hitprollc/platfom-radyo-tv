@@ -38,7 +38,9 @@ async function makeSlate(c, W, H) {
 
 export const layers = (c) => ({ logo: !!(c.cfg.logo_on && c.logo), ticker: !!c.cfg.ticker_on, name: !!c.cfg.name_on, clock: !!c.cfg.clock_on });
 export async function startTv(id) {
-  const c = channel(id); if (!c) return;
+  const c = channel(id); if (!c) return; const run = proc(eid(id));
+  // Motè a ap mache deja: efase dosye li a ta koupe antèn nan. restartTv kanpe l anvan.
+  if (run?.child && run.want && c.enabled) return run;
   let R = outputs(id).filter((o) => o.enabled && o.width && o.height); if (!R.length) R = [{ name: '480p', width: 854, height: 480, bitrate: 1200, abitrate: 128 }];
   R.sort((a, b) => b.width * b.height - a.width * a.height);
   const W = R[0].width, H = R[0].height, tx = writeText(c), st = state(id);
