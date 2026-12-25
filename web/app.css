@@ -97,3 +97,6 @@ video,canvas.pv{background:#000;display:block;width:100%}
 .pvh{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;color:#fff;text-align:center;font-size:16px}.pvh .b{min-height:44px;padding-inline:18px}
 /* Sou telefòn, mikwo ak antèn nan vini anvan platin yo. */
 @media(max-width:940px){.kon>.gd:last-child{order:-1}}
+/* Meni sou kote a rete fiks; lis paj yo gen pwòp ba defilman pa l. */
+.sd{height:100vh;height:100dvh;position:sticky;top:0;align-self:start;overflow-y:auto;padding-bottom:18px;box-sizing:border-box}.sd nav{flex:1 1 auto;min-height:140px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,currentColor 45%,transparent) transparent}.sd nav>.nv{flex:none}
+@media(min-width:941px){.rd .sd{top:70px;height:calc(100vh - 70px);height:calc(100dvh - 70px)}}
