@@ -51,13 +51,22 @@ auto = request.dynamic(id="auto", prefetch=1, retry_delay=2., timeout=30., next)
   if (g.xfade !== 'etenn' && g.xdur > 0) L.push(`auto = crossfade(duration=${f(g.xdur + 1)}, fade_in=${f(Math.min(1.5, g.xdur / 2))}, fade_out=${f(g.xdur)}, smart=${g.xfade === 'entelijan'}, auto)`);
   L.push('radio = fallback(id="main", track_sensitive=false, [auto, blank(id="silans")])');
   if (g.dj_on) {
+    // De pòt pou DJ yo: Icecast sou /live, ak ansyen pwotokòl Shoutcast la, ki pa ka chwazi pwen koneksyon (li toujou ale sou /, pò + 1).
     L.push(`dj = ref("")
-def auth(l) =
+door = ref("")
+def auth(me, l) =
+  if door() != "" and door() != me then false else
   r = http.post(headers=[("Content-Type","application/json")], data=json.stringify({user=l.user, password=l.password, address=l.address}), timeout=5., "#{api}/auth")
   if r.status_code == 200 then dj := string.trim(r); true else false end
+  end
 end
-live = input.harbor(id="live", "live", port=${c.port}, auth=auth, buffer=2., max=10., icy=true, replay_metadata=true,
-  on_connect=fun(h) -> say("live", {on=true, dj=dj()}), on_disconnect=fun() -> say("live", {on=false, dj=dj()}))
+def harb(me, mount) =
+  input.harbor(id=me, mount, port=${c.port}, auth=fun(l) -> auth(me, l), buffer=2., max=10., icy=true, replay_metadata=true,
+    on_connect=fun(_) -> begin door := me; say("live", {on=true, dj=dj()}) end, on_disconnect=fun() -> begin door := ""; say("live", {on=false, dj=dj()}) end)
+end
+ice = harb("live", "live")
+shout = harb("shout", "/")
+live = fallback(id="dj", track_sensitive=false, [ice, shout])
 live_m = source.on_metadata(live, fun(m) -> say("meta", m))
 def to_live(a, b) = add(normalize=false, [fade.in(duration=.5, b), fade.out(duration=1., a)]) end
 radio = fallback(id="antenn", track_sensitive=false, transitions=[to_live, to_live], [live_m, radio])`);
@@ -76,7 +85,7 @@ radio = smooth_add(duration=.4, p=.22, normal=radio, special=source.drop.metadat
   L.push(`radio = insert_metadata(radio)
 radio = source.on_metadata(radio, fun(m) -> say("onair", m))
 def ctl(r) =
-  if r.query["k"] != ${q(secret('internal'))} then () elsif r.query["do"] == "kick" then ${g.dj_on ? 'live.stop()' : '()'} elsif r.query["do"] == "over" then ignore(over.push(request.create(r.query["u"]))) else source.skip(auto) end
+  if r.query["k"] != ${q(secret('internal'))} then () elsif r.query["do"] == "kick" then ${g.dj_on ? 'begin ice.stop(); shout.stop() end' : '()'} elsif r.query["do"] == "over" then ignore(over.push(request.create(r.query["u"]))) else source.skip(auto) end
   http.response(data="ok")
 end
 harbor.http.register.simple(port=${ctlPort(c)}, method="POST", "/ctl", ctl)`);

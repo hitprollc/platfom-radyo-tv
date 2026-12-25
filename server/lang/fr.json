@@ -3001,5 +3001,8 @@
  "Pa gen mizik": "Pas de musique",
  "Pa gen mizik kounye a": "Pas de musique en ce moment",
  "Kisa ou vle montre?": "Que voulez-vous montrer ?",
- "Limen kamera a": "Allumer la caméra"
+ "Limen kamera a": "Allumer la caméra",
+ "Si ankodè a sèvi ak Shoutcast": "Si l'encodeur utilise Shoutcast",
+ "Si li pa konekte, eseye {0}. Gen ankodè ki ajoute 1 poukont yo, gen lòt ki pa fè l.": "S'il ne se connecte pas, essayez {0}. Certains encodeurs ajoutent 1 d'eux-mêmes, d'autres non.",
+ "Ekri non itilizatè DJ a, de pwen, epi modpas li, san espas": "Écrivez le nom d'utilisateur du DJ, deux-points, puis son mot de passe, sans espace"
 }
