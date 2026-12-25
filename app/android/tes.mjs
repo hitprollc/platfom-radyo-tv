@@ -67,7 +67,7 @@ await part('widget', async () => {
 
 // ── Bouton Relanse a: yon moun kanpe chèn nan, epi w relanse l depi notifikasyon an ──
 await part('bouton Relanse a', async () => {
-  await api('POST', `/channels/${rd.id}/power`, { do: 'off' }); await shade(/La chaîne est arrêtée|Chèn nan kanpe|Channel is off|Channel stopped/); let b = ui().find((z) => /^(Relancer|Relanse|Restart)$/i.test(z.t)); if (!b) { const e = await see(/La chaîne est arrêtée|Chèn nan kanpe|Channel is off/); S(`input swipe ${e.x} ${e.y} ${e.x} ${e.y + 500} 300`); await nap(1000); b = await see(/^(Relancer|Relanse|Restart)$/i); }
+  await api('POST', `/channels/${rd.id}/power`, { do: 'off' }); await shade(/La chaîne est arrêtée|Chèn nan kanpe|Channel is off|Channel stopped/); let b = ui().find((z) => /^(Relancer|Relanse|Restart)$/i.test(z.t)); if (!b) { const e = await see(/La chaîne est arrêtée|Chèn nan kanpe|Channel is off/); const x = ui().filter((z) => /^(Expand|Développer)$/.test(z.t)).sort((p, q) => Math.abs(p.y - e.y) - Math.abs(q.y - e.y))[0]; if (x) S(`input tap ${x.x} ${x.y}`); else S(`input swipe ${e.x} ${e.y} ${e.x} ${e.y + 500} 300`); await nap(1500); b = await see(/^(Relancer|Relanse|Restart)$/i); }
   S(`input tap ${b.x} ${b.y}`); let on = false; for (let i = 0; i < 25 && !on; i++) { on = (await api('GET', '/channels')).find((c) => c.id === rd.id).status !== 'off'; await nap(1000); } hide(); if (!on) throw new Error('bouton Relanse a pa mache'); ok('bouton Relanse a relanse chèn nan');
 });
 
