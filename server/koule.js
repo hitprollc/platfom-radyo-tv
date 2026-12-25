@@ -7,7 +7,7 @@ import { Err, route, userOf } from './http.js';
 import { lastId, since, subscribe } from './evenman.js';
 
 /** Evènman yon chèn: moun ki gen aksè sou li. Evènman sèvè a: moun ki gen dwa teknik la. */
-const sees = (u, e) => (e.channel ? can(u, e.channel) : can(u, null, ['teknik']));
+const sees = (u, e) => (e.type === 'team' ? can(u, null) : e.channel ? can(u, e.channel) : can(u, null, ['teknik']));
 const pick = (q) => { const T = (q.get('types') || '').split(',').filter(Boolean), C = +q.get('ch') || 0; return (e) => (!T.length || T.includes(e.type)) && (!C || e.channel === C); };
 route('GET /api/evenman/lis', { me: 1 }, (cx) => { const f = pick(cx.q); return since(+cx.q.get('after') || 0, 1000).filter((e) => f(e) && sees(cx.user, e)).slice(-200); });
 const open = new Map();

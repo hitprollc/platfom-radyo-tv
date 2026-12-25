@@ -10,6 +10,8 @@ public final class Vizit extends JobService {
   private volatile Thread f;
   @Override public boolean onStartJob(JobParameters j) {
     f = new Thread(() -> {
+      Widget.refresh(this);
+      if (j.getJobId() == Widget.JOB) { jobFinished(j, false); return; }
       JSONObject p = Kof.plan(this);
       JSONArray L = p.optJSONArray("L");
       for (int i = 0; L != null && i < L.length() && !Thread.interrupted(); i++) one(p, L.optJSONObject(i));

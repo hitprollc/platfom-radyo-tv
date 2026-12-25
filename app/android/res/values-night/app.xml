@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <color name="fon">#0c1016</color>
+  <color name="fon">#0b0c0f</color>
+  <color name="w_fon">#17191e</color>
+  <color name="w_teks">#f4f4f2</color>
+  <color name="w_mou">#a4abb6</color>
+  <color name="w_tv">#ff8a4c</color>
+  <color name="w_rd">#6cb0ff</color>
+  <color name="w_ok">#4cc38a</color>
+  <color name="w_er">#ff7b80</color>
   <style name="App" parent="@android:style/Theme.Material.NoActionBar"><item name="android:windowBackground">@color/fon</item><item name="android:statusBarColor">@android:color/transparent</item><item name="android:navigationBarColor">@android:color/transparent</item></style>
 </resources>

@@ -153,3 +153,9 @@ route('GET /api/ch/:ch/captions/:id/file', { see: ['vod'] }, (cx) => { const r =
 /** Pou player piblik la. */
 export const publicCaps = (mid) => all(`SELECT lang, updated FROM captions WHERE media_id=? AND status='ok' AND public=1 ORDER BY id`, mid).map((s) => ({ lang: s.lang, name: LANGS[s.lang], url: `/vod/${mid}/${s.lang}.vtt?v=${s.updated}` }));
 export const publicVtt = (mid, l) => { const r = get(`SELECT cues FROM captions WHERE media_id=? AND lang=? AND status='ok' AND public=1`, mid, l); return r && toVtt(JSON.parse(r.cues)); };
+/** Koute yon ti anrejistreman kout (kòmand vwa) epi bay tèks la. non: non chèn yo, pou motè a ekri yo byen. */
+export async function hear(wav, lang, non = '') {
+  const id = active(); if (!id) throw new Err(409, 'Pou kòmand vwa, enstale yon modèl soutit nan panel la anvan. Ou ka ekri kòmand lan tou.'); if (memFree() < MODELS[id].ram) throw new Err(503, 'Sèvè a pa gen ase memwa lib pou koute vwa a kounye a');
+  const out = wav.replace(/\.wav$/, ''), r = await exec(BIN, ['-m', mfile(id), '-f', wav, '-l', lang, '-t', String(Math.max(1, os.availableParallelism() - 1)), '-sns', '-oj', '-of', out, ...(non ? ['--prompt', non.slice(0, 300)] : [])], { timeout: 60000 }); let L = []; try { L = JSON.parse(fs.readFileSync(out + '.json', 'utf8')).transcription.map((s) => ({ a: s.offsets.from / 1000, b: s.offsets.to / 1000 + .01, t: s.text })); } catch { /* anba a */ } fs.rmSync(out + '.json', { force: true });
+  if (r.code) throw new Err(500, 'Motè vwa a pa mache'); return clean(L).map((c) => c.t).join(' ').trim();
+}

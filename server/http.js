@@ -94,7 +94,7 @@ function note(req, res, u, path) { const t = Date.now(); res.once('close', () =>
 export const server = http.createServer({ requestTimeout: 0, headersTimeout: 30000 }, async (req, res) => {
   res.setHeader('x-content-type-options', 'nosniff'); res.setHeader('referrer-policy', 'strict-origin-when-cross-origin');
   // App admin an ka sou yon lòt adrès. Bonbon yo pa janm ale ak demann sa yo: se kle a sèlman ki louvri pòt la.
-  if (req.headers.origin && /^\/api\/(v1(\/|$|\?)|pub\/app$)/.test(req.url)) {
+  if (req.headers.origin && /^\/api\/(v1(\/|$|\?)|pub\/(app$|voye\/|f\/))/.test(req.url)) {
     res.setHeader('access-control-allow-origin', '*'); res.setHeader('access-control-expose-headers', 'x-ratelimit-limit, x-ratelimit-remaining, retry-after');
     if (req.method === 'OPTIONS') { res.writeHead(204, { 'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE', 'access-control-allow-headers': 'authorization, content-type, x-lang, last-event-id', 'access-control-max-age': '86400' }); return res.end(); }
   }

@@ -138,6 +138,11 @@ Administrasyon, **Mesaj ak alèt**. Paj la montre etap yo pou chak kanal.
 Yon app pou jere platfòm nan sou telefòn ou, ak plizyè sèvè nan yon sèl app: chèn yo, sa k ap jwe, medya, playlist, odyans, alèt, sante sèvè a, kopi sekou ak ekip la.
 
 - **Android**: `app/android/bati.sh` konstwi APK a (GitHub fè l poukont li nan aksyon "App Android").
+- **Rejis ak estidyo**: chanje sous, kouch, volim, destinasyon, anrejistreman (TV); jingle, pale sou mizik la, demann (radyo).
+- **Lòt telefòn kòm kamera**: yon kòd QR, anyen pou enstale (`/kamera/…`). Yo parèt nan Rejis la.
+- **Live ki pa pèdi anyen**: telefòn nan kenbe moso ki pa t ka pati, epi sèvè a sove yon anrejistreman konplè.
+- **Règ otomatik** (yo mache sou sèvè a), **mesaj ijans** sou plizyè chèn, **chat ekip la** ak vwa, **koupe videyo**, **kòmand vwa** (li bezwen yon modèl soutit enstale nan panel la).
+- **Widget** sou ekran Android la, ak yon vèsyon **tablèt**.
 - **iPhone ak òdinatè**: menm app la nan navigatè a, sou `/app`. Sou iPhone, "Ajoute sou ekran akèy la".
 
 Konekte yon sèvè: nan panel la, Administrasyon, API jesyon, Kle yo, "Konekte app la", epi eskane kòd QR la. Oswa ekri adrès la (domèn oswa IP) ak yon kle API.

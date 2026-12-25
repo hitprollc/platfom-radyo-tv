@@ -30,23 +30,39 @@ adb('install', '-r', '-g', 'app/android/out/admin.apk'); S(`cmd locale set-app-l
 const fr = await see(/Ajouter un serveur|Ajoute yon sèvè|Add a server/, 60000); shot('akèy'); S(`input tap ${fr.x} ${fr.y}`); await see(/^(Connecter|Se connecter|Konekte|Connect|Sign in|Log in)$/);
 const F = ui().filter((z) => z.c.endsWith('EditText')); if (F.length !== 2) throw new Error('2 chan: ' + JSON.stringify(F)); await write(0, '10.0.2.2:8443'); await write(1, key); S('input keyevent 66');
 await see(/Vérifier le serveur|Verifye sèvè a|Check the server/, 30000); const want = sh('sudo', 'openssl', 'x509', '-in', 'data/tls/cert.pem', '-noout', '-fingerprint', '-sha256').split('=')[1].replace(/[:\s]/g, ''); if (!ui().map((z) => z.t.replace(/\s/g, '')).join('').includes(want)) throw new Error('anprent lan pa menm'); shot('anprent'); ok('anprent sètifika a se vrè a');
-await tap(/C.est la même|Se menm nan|It matches/); await see(/Rasin FM|Tanbou FM/, 20000); await nap(2500); shot('chèn'); ok('konekte ak IP, HTTPS, san domèn');
+await tap(/C.est la même|Se menm nan|It matches/); await see(/Rasin FM|Tanbou FM|Kilti TV|Tanbou TV/, 20000); await nap(5000); shot('chèn'); ok('konekte ak IP, HTTPS, san domèn');
 
 let r1, r2; const bad = [], open = async () => { S('am force-stop ' + PKG); S(`am start -W -n ${PKG}/.Paj`); await nap(4000); }, part = async (name, f) => { try { await f(); } catch (e) { bad.push(name); console.log('✗', name + ':', e.message); hide(); await open(); } };
 
 // ── Koute ak gade: sèvè a menm konte moun yo ──
 await part('koute ak gade', async () => {
   const listen = async (c) => { for (let i = 0; i < 20; i++) { if ((await api('GET', `/channels/${c.id}/live`)).viewers > 0) return true; await nap(1000); } return false; };
-  await tap(new RegExp('^(\\S )?' + rd.name)); await tap(/Écouter la radio|Koute radyo|Listen to/); r1 = await listen(rd); shot('radyo'); console.log(r1 ? '✓' : '✗', 'radyo a jwe nan app la'); S('input keyevent 4'); await see(new RegExp('^(\\S )?' + tv.name));
-  await tap(new RegExp('^(\\S )?' + tv.name)); await tap(/Regarder le signal|Gade siyal|Watch the/); r2 = await listen(tv); await nap(3000); shot('tv'); console.log(r2 ? '✓' : '✗', 'TV a jwe nan app la'); S('input keyevent 4'); await see(/^(Serveur|Sèvè|Server)$/); await tap(/^(Serveur|Sèvè|Server)$/); await see(/Processeur|Pwosesè|Processor/); shot('sèvè');
+  // Akèy la jwe TV a poukont li; radyo a bezwen yon peze.
+  const D = (re) => (z) => re.test(z.t.trim());
+  await see(new RegExp(tv.name)); r2 = await listen(tv); shot('tv'); console.log(r2 ? '✓' : '✗', 'TV a jwe nan app la');
+  await tap(D(/^(Radio|Radyo)$/)); await see(new RegExp(rd.name)); await tap(D(/^(Écouter|Koute|Listen)$/)); r1 = await listen(rd); shot('radyo'); console.log(r1 ? '✓' : '✗', 'radyo a jwe nan app la');
+  await tap(D(/^(Outils|Zouti|Tools)$/)); shot('zouti'); await tap(D(/^(Serveur|Sèvè|Server)$/)); await see(/Processeur|Pwosesè|Processor/); shot('sèvè');
 });
 
 // ── Alèt touswit: motè radyo a tonbe pandan app la fèmen ──
 await part('alèt touswit', async () => {
-  await open(); await tap(/Réglages de l.app|Reglaj app la|App settings/); await tap(/Tout de suite|Touswit|Right away/); await nap(2500); shot('reglaj'); S('input keyevent 3'); await nap(4000);
+  await open(); await tap(/^\s*(Alertes|Alèt|Alerts)/); await tap(/Réglages des alertes|Reglaj alèt yo|Alert settings/); await tap(/Tout de suite|Touswit|Right away/); await nap(2500); shot('reglaj'); S('input keyevent 3'); await nap(4000);
   if (!S(`dumpsys activity services ${PKG}`).includes('isForeground=true')) throw new Error('siveyans lan pa mache'); ok('siveyans lan ap mache');
   sh('sudo', 'docker', 'compose', 'exec', '-T', 'app', 'node', '-e', "for(const d of require('fs').readdirSync('/proc'))if(/^\\d+$/.test(d))try{if(require('fs').readFileSync('/proc/'+d+'/comm','utf8').startsWith('liquidsoap'))process.kill(+d,9)}catch{}");
   await shade(/La chaîne est tombée|Chèn nan tonbe|Channel went down|fonctionne à nouveau|mache ankò|back on air/); hide(); ok('alèt la rive lè chèn nan tonbe');
+});
+
+// ── Live ak kamera telefòn nan: moso yo pase nan kòd natif la, ak sètifika sèvè a ──
+await part('live ak telefòn nan', async () => {
+  await open(); await tap(/^\s*(Direct|Dirèk|Go live)\s*$/); await nap(3000); shot('direk'); await tap(/Commencer le direct|Kòmanse live la|Start the live/);
+  let on; for (let i = 0; i < 40 && on !== 'live'; i++) { on = (await api('GET', '/channels')).find((c) => c.status === 'live')?.status; await nap(1000); } shot('an-dirèk'); if (on !== 'live') throw new Error('sèvè a pa resevwa live la'); await nap(5000); await tap(/Terminer le direct|Fini live la|End the live/); await tap(/Oui, terminer|Wi, fini l|Yes, end it/); await see(/entièrement enregistré|sove nèt|fully saved/, 60000); shot('live-fini'); ok('live a pase, epi li sove');
+});
+
+// ── Widget la sou ekran telefòn nan ──
+await part('widget', async () => {
+  await open(); await tap(/^\s*(Alertes|Alèt|Alerts)/); await tap(/Réglages des alertes|Reglaj alèt yo|Alert settings/); let b; for (let i = 0; i < 6 && !b; i++) { b = ui().find((z) => /Ajouter à l.écran d.accueil|Mete l sou ekran an|^\s*Add to home screen/.test(z.t)); if (!b || b.y > 2150) { b = null; S('input swipe 500 1700 500 900 300'); await nap(900); } } if (!b) throw new Error('bouton an pa la');
+  S(`input tap ${b.x} ${b.y}`); await nap(2500); shot('widget-kesyon'); await tap((z) => z.c.endsWith('Button') && /add to home|automatically|ajouter/i.test(z.t)); await nap(1500); S('input keyevent 3'); await nap(9000); shot('widget');
+  const d = S('dumpsys appwidget'); if (!new RegExp(PKG + '/.*Widget').test(d.slice(d.indexOf('Widgets:')))) throw new Error('widget la pa sou ekran an'); await see(new RegExp(rd.name), 20000); ok('widget la montre chif yo');
 });
 
 // ── Bouton Relanse a: yon moun kanpe chèn nan, epi w relanse l depi notifikasyon an ──

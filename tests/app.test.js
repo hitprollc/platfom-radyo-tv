@@ -10,7 +10,7 @@ import { parse } from 'acorn';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'app-t-')); fs.mkdirSync(path.join(tmp, 'run'), { recursive: true });
 Object.assign(process.env, { DATA_DIR: tmp, RUN_DIR: path.join(tmp, 'run'), LOG: 'off', BOTS: 'off' });
 const db = await import('../server/db.js'), ch = await import('../server/channels.js'), http = await import('../server/http.js'), { hash } = await import('../server/crypt.js');
-for (const m of ['api', 'ekip', 'mak', 'banye', 'klip', 'vwa', 'siyal', 'soutit', 'deyo', 'vodlwen', 'envite', 'public', 'koule', 'v1', 'mesaj']) await import(`../server/${m}.js`); const app = await import('../server/app.js');
+for (const m of ['api', 'ekip', 'mak', 'banye', 'klip', 'vwa', 'siyal', 'soutit', 'deyo', 'vodlwen', 'envite', 'public', 'koule', 'v1', 'mesaj', 'siyen', 'rejis', 'kamera', 'reg', 'chatekip', 'ijans', 'komand']) await import(`../server/${m}.js`); const app = await import('../server/app.js');
 await new Promise((ok) => http.server.listen(0, '127.0.0.1', ok)); const B = `http://127.0.0.1:${http.server.address().port}`;
 test.after(() => { http.server.close(); http.server.closeAllConnections(); setTimeout(() => { fs.rmSync(tmp, { recursive: true, force: true }); process.exit(); }, 200).unref(); });
 
@@ -50,10 +50,14 @@ test('CORS: API a louvri pou app la, men sesyon panel la pa janm pase', async ()
 });
 test('fichye app la: 4 lang, bon JavaScript, epi anyen deyò dosye a', async () => {
   const h = await call({}, 'GET', '/app/'); assert.equal(h.s, 200); assert.match(h.h.get('content-security-policy'), /default-src 'none'/); assert.ok(!/ on\w+=|<script>/.test(h.b));
-  for (const l of ['ht', 'fr', 'en', 'es']) for (const f of ['app.js', 'nat.js', 'eskane.js']) { const r = await call({}, 'GET', `/app/l/${l}/${f}`); assert.equal(r.s, 200); parse(r.b, { ecmaVersion: 'latest', sourceType: 'module' }); if (f === 'app.js') assert.ok(r.b.includes({ ht: 'Ajoute yon sèvè', fr: 'Ajouter un serveur', en: 'Add a server', es: 'Añadir un servidor' }[l])); }
-  for (const f of ['vendor/hls.js', 'vendor/preact.js', 'vendor/jsqr.js', 'app.css', 'boot.js', 'ikon-192.png', 'app.webmanifest']) assert.equal((await call({}, 'GET', '/app/' + f)).s, 200, f); for (const f of ['..%2fserver%2fapp.js', 'l/fr/..%2f..%2fserver%2fdb.js', 'db.js']) assert.equal((await call({}, 'GET', '/app/' + f)).s, 404, f);
+  for (const l of ['ht', 'fr', 'en', 'es']) for (const f of ['app.js', 'nat.js', 'eskane.js', 'voye.js', ...fs.readdirSync(new URL('../app/www/', import.meta.url)).filter((x) => x.startsWith('ek-'))]) { const r = await call({}, 'GET', `/app/l/${l}/${f}`); assert.equal(r.s, 200); parse(r.b, { ecmaVersion: 'latest', sourceType: 'module' }); if (f === 'ek-sis.js') assert.ok(r.b.includes({ ht: 'Ajoute yon sèvè', fr: 'Ajouter un serveur', en: 'Add a server', es: 'Añadir un servidor' }[l])); }
+  for (const f of ['vendor/hls.js', 'vendor/preact.js', 'vendor/jsqr.js', 'app.css', 'geist.woff2', 'boot.js', 'ikon-192.png', 'app.webmanifest']) assert.equal((await call({}, 'GET', '/app/' + f)).s, 200, f); for (const f of ['..%2fserver%2fapp.js', 'l/fr/..%2f..%2fserver%2fdb.js', 'db.js']) assert.equal((await call({}, 'GET', '/app/' + f)).s, 404, f);
 });
 test('tèks ki sou evènman yo: app la konnen tout kalite evènman sèvè a', () => {
-  const s = fs.readFileSync(new URL('../app/android/src/app/platfom/admin/Avi.java', import.meta.url), 'utf8'), w = fs.readFileSync(new URL('../app/www/app.js', import.meta.url), 'utf8'), plan = /T: \{([\s\S]*?)\} \}\);/.exec(w)[1];
+  const s = fs.readFileSync(new URL('../app/android/src/app/platfom/admin/Avi.java', import.meta.url), 'utf8'), w = fs.readFileSync(new URL('../app/www/ek-sis.js', import.meta.url), 'utf8'), plan = /T: \{([\s\S]*?)\} \}\);/.exec(w)[1];
   for (const m of s.matchAll(/case "(\w+)":/g)) assert.match(w, new RegExp(`case '${m[1]}'`)); for (const m of s.matchAll(/(?:k = (?:on \? )?|t\(p, (?:ok \? )?|: )"(\w+)"/g)) if (!['alet', 'enfo', 'sevè'].includes(m[1]) || /t\(p/.test(m[0])) assert.match(plan, new RegExp(`\\b${m[1]}:`), m[1]);
+});
+test('widget la: chak tèks li mande nan app la', () => {
+  const s = fs.readFileSync(new URL('../app/android/src/app/platfom/admin/Widget.java', import.meta.url), 'utf8'), w = /words = [\s\S]*?T: \{([^}]*)\}/.exec(fs.readFileSync(new URL('../app/www/ek-sis.js', import.meta.url), 'utf8'))[1];
+  const K = [...s.matchAll(/t\(p, "([^"]+)"\)/g)].map((m) => m[1]); assert.ok(K.length > 5); for (const k of K) assert.ok(w.includes(k + ':'), k);
 });

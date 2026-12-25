@@ -53,6 +53,30 @@ const CAT = [
     ['POST', C + '/invite', 'Kreye yon lyen envite pou estidyo a'],
     ['DELETE', C + '/invite', 'Fèmen tout lyen envite yo'],
   ]],
+  ['Rejis', [
+    ['GET', C + '/switcher', 'Eta rejis la: sous, kouch, volim, destinasyon (TV)', , '/api/ch/:ch/rejis'],
+    ['POST', C + '/switch', 'Mete yon sous sou antèn: main, back, studio, kam1, pwogram, oswa vid pou otomatik', { slot: 'pwogram', fade: 1000 }, '/api/ch/:ch/rejis/sous'],
+    ['POST', C + '/mix', 'Volim yo: 0 = etenn, 1 = nòmal, 2 = doub', { file: 1, live: 1, master: 1 }, '/api/ch/:ch/rejis/son'],
+    ['POST', C + '/rec', 'Kòmanse oswa kanpe anrejistreman pwogram nan', { on: true }],
+    ['POST', C + '/cameras', 'Fè yon kòd QR pou yon telefòn vin yon kamera', { url: 'https://live.egzanp.com' }, '/api/ch/:ch/kamera'],
+    ['DELETE', C + '/cameras', 'Fèmen tout kòd kamera yo', , '/api/ch/:ch/kamera'],
+    ['POST', C + '/phone', 'Louvri yon live ak yon telefòn. Repons lan gen kle sesyon an', { name: 'Telefòn mwen', air: true }, '/api/ch/:ch/voye'],
+    ['GET', C + '/phone', 'Dènye live ki fèt ak telefòn', , '/api/ch/:ch/voye'],
+    ['DELETE', C + '/phone/:slot', 'Dekonekte yon kamera', , '/api/ch/:ch/voye/:slot'],
+    ['PUT', C + '/talk', 'Pale sou mizik la (radyo)', '@', '/api/ch/:ch/pale'],
+    ['GET', C + '/jingles', 'Son kout ou ka jwe sou mizik la (radyo)'],
+  ]],
+  ['Règ ak ijans', [
+    ['GET', '/rules', 'Tout règ otomatik yo'],
+    ['POST', C + '/rules', 'Kreye yon règ', { name: 'Sekou', trig: { t: 'crash' }, acts: [{ a: 'tell', text: 'Chèn nan tonbe' }], cool: 5 }],
+    ['PATCH', C + '/rules/:id', 'Modifye yon règ', { enabled: false }],
+    ['DELETE', C + '/rules/:id', 'Efase yon règ'],
+    ['POST', C + '/rules/:id/run', 'Teste yon règ kounye a'],
+    ['GET', '/emergency', 'Mesaj ijans ki sou antèn nan', , '/api/ijans'],
+    ['POST', '/emergency', 'Mete yon mesaj ijans sou plizyè chèn', { text: 'Siklòn ap apwoche. Rete lakay ou.', chs: [1, 2], min: 0, every: 60 }, '/api/ijans'],
+    ['DELETE', '/emergency', 'Retire mesaj ijans la', , '/api/ijans'],
+    ['PUT', '/emergency/voice', 'Mete vwa ki pral pase sou radyo yo', '@', '/api/ijans/vwa'],
+  ]],
   ['Medya', [
     ['GET', C + '/media', 'Lis fichye yo'],
     ['PUT', C + '/upload', 'Monte yon fichye. name=non.mp4, playlist=ID, folder=dosye', '@'],
@@ -60,6 +84,8 @@ const CAT = [
     ['PATCH', C + '/media/:id', 'Modifye yon fichye', { title: 'Nouvo tit', artist: '', folder: '', playlists: [1] }],
     ['DELETE', C + '/media/:id', 'Efase yon fichye'],
     ['GET', C + '/media/:id/file', 'Telechaje yon fichye', '→'],
+    ['GET', C + '/media/:id/cut', 'Lyen videyo a ak ti imaj yo, pou chwazi kote pou koupe', , '/api/ch/:ch/media/:id/koupe'],
+    ['GET', C + '/media/:id/wave', 'Fòm son yon tit: 80 ba, 0 a 100', , '/api/ch/:ch/media/:id/fom'],
     ['GET', C + '/media/:id/lyrics', 'Pawòl yon chante', , '/api/ch/:ch/media/:id/pawol'],
     ['PUT', C + '/media/:id/lyrics', 'Chanje pawòl yon chante', { text: '[00:12.0]Premye liy lan' }, '/api/ch/:ch/media/:id/pawol'],
     ['GET', C + '/folders', 'Lis dosye yo'],
@@ -86,7 +112,7 @@ const CAT = [
     ['PATCH', C + '/episodes/:id', 'Modifye yon epizòd', { public: false }],
     ['DELETE', C + '/episodes/:id', 'Efase yon epizòd'],
     ['GET', C + '/clips', 'Klip yo ak sa ki ka koupe'],
-    ['POST', C + '/clips', 'Koupe yon klip nan yon videyo', { media: 12, a: 30, b: 90, title: 'Bèl moman', shape: 'wide' }],
+    ['POST', C + '/clips', 'Koupe yon klip nan yon videyo', { media: 12, a: 30, b: 90, title: 'Bèl moman', shape: 'wide', logo: true, text: '', fade: true }],
     ['POST', C + '/clips/live', 'Koupe dènye minit live la', { min: 5 }],
     ['GET', C + '/captions', 'Soutit yo'],
     ['POST', C + '/captions', 'Mande soutit otomatik', { media: 12, lang: 'ht', en: false }],
@@ -139,6 +165,12 @@ const CAT = [
     ['DELETE', C + '/blocks/:id', 'Retire yon blokaj'],
   ]],
   ['Ekip', [
+    ['GET', '/team/chat', 'Chat ekip la. after=ID pou sa ki vini apre'],
+    ['POST', '/team/chat', 'Ekri nan chat ekip la', { text: 'Nou sou antèn nan 5 minit' }],
+    ['PUT', '/team/chat/voice', 'Voye yon mesaj vwa nan chat ekip la', '@'],
+    ['DELETE', '/team/chat/:id', 'Efase yon mesaj'],
+    ['POST', '/command', 'Konprann yon kòmand ekri. Li pa fè l', { text: 'relanse Tanbou TV' }, '/api/komand'],
+    ['PUT', '/command/voice', 'Konprann yon kòmand vwa. l=ht, fr, en oswa es', '@', '/api/komand/vwa'],
     ['GET', '/users', 'Lis kont yo'],
     ['POST', '/users', 'Kreye yon kont. San modpas, repons lan gen yon lyen envitasyon', { name: 'Marie', email: 'marie@egzanp.com', admin: false, access: [{ ch: 1, role: 'dj' }] }],
     ['PATCH', '/users/:id', 'Modifye oswa bloke yon kont', { enabled: false }],
@@ -203,7 +235,7 @@ ext.v1 = (m, p) => {
 };
 
 // ───────────── Kòmanse ─────────────
-route('GET /api/v1-enfo', { me: 1 }, (cx) => { const u = cx.user, k = u.key && get('SELECT until, rate, danger FROM apikeys WHERE id=?', u.key.id); return { name: setting('brand') || 'Tanbou', version: VERSION, time: now(), user: { name: u.name, admin: u.admin }, key: k ? { name: u.key.name, until: k.until || null, rate: k.rate, danger: !!k.danger } : null, channels: all('SELECT id, slug, name, type FROM channels ORDER BY id').filter((c) => can(u, c.id)).map((c) => ({ ...c, perms: u.admin ? ['*'] : [...u.access.get(c.id)] })) }; });
+route('GET /api/v1-enfo', { me: 1 }, (cx) => { const u = cx.user, k = u.key && get('SELECT until, rate, danger FROM apikeys WHERE id=?', u.key.id); return { name: setting('brand') || 'Tanbou', version: VERSION, time: now(), user: { id: u.id, name: u.name, admin: u.admin }, key: k ? { name: u.key.name, until: k.until || null, rate: k.rate, danger: !!k.danger } : null, channels: all('SELECT id, slug, name, type FROM channels ORDER BY id').filter((c) => can(u, c.id)).map((c) => ({ ...c, perms: u.admin ? ['*'] : [...u.access.get(c.id)] })) }; });
 
 /** Yon repons ki rete nan memwa, pou chak aksyon nan yon lo. */
 const mem = () => ({ headersSent: false, h: {}, setHeader() {}, getHeader() {}, removeHeader() {}, writeHead(s) { this.headersSent = true; this.s = s; return this; }, end(b) { this.b = b; this.writableEnded = true; }, once() {}, on() {} });

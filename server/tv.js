@@ -18,8 +18,11 @@ const S = new Map();
 export const state = (id) => S.get(+id) || (S.set(+id, { on: null, pending: null, live: null, shown: 'off', pubs: new Map(), items: {}, vu: 0, pos: 0 }), S.get(+id));
 const eid = (id) => 'tv-' + id, rtmp = (k) => `rtmp://127.0.0.1:${RTMP_PORT}/live/${k}`;
 export const accent = () => (setting('accent_tv') || '#cf4c10').replace(/[^#0-9a-f]/gi, '');
+/** Moun ki vle konnen lè yon motè fèk (re)kòmanse. */
+const ups = []; export const onUp = (f) => ups.push(f);
 const RANK = { studio: 0, main: 1, back: 2 };
 export const LABEL = { studio: 'Estidyo nan navigatè', main: 'Ankodè prensipal', back: 'Ankodè sekou' };
+const called = (s, slot) => LABEL[slot] || s.pubs.get(slot)?.name || 'Kamera';
 export const dir = (c) => path.join(HLS, c.slug);
 
 function writeText(c) {
@@ -33,6 +36,7 @@ async function makeSlate(c, W, H) {
   await exec('ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', `color=0x1c2131:s=${W}x${H}`, '-vf', `drawbox=x=(iw-${Math.round(W * .08)})/2:y=ih*0.38:w=${Math.round(W * .08)}:h=${Math.round(H * .008)}:color=0x${accent().slice(1)}:t=fill,drawtext=${base}:textfile=${t}:fontsize=${Math.round(H * .08)}:x=(w-tw)/2:y=h*0.43,drawtext=${base}:text=N ap tounen talè:fontsize=${Math.round(H * .035)}:x=(w-tw)/2:y=h*0.56,format=yuv420p`, '-frames:v', '1', '-f', 'rawvideo', out]); return out;
 }
 
+export const layers = (c) => ({ logo: !!(c.cfg.logo_on && c.logo), ticker: !!c.cfg.ticker_on, name: !!c.cfg.name_on, clock: !!c.cfg.clock_on });
 export async function startTv(id) {
   const c = channel(id); if (!c) return;
   let R = outputs(id).filter((o) => o.enabled && o.width && o.height); if (!R.length) R = [{ name: '480p', width: 854, height: 480, bitrate: 1200, abitrate: 128 }];
@@ -41,7 +45,8 @@ export async function startTv(id) {
   const cfg = {
     W, H, fps: c.cfg.fps, latency: c.cfg.latency, failwait: c.cfg.failwait, dir: dir(c), font: FONT, tz: TZ(), accent: accent().slice(1), slate: await makeSlate(c, W, H), preset: process.env.X264_PRESET,
     outs: R.map((r) => ({ name: r.name.replace(/[^a-z0-9]/gi, ''), w: r.width, h: r.height, kb: r.bitrate, ab: r.abitrate })),
-    gfx: { logo: c.cfg.logo_on && c.logo ? path.join(MEDIA, c.logo) : null, pos: c.cfg.logo_pos, size: c.cfg.logo_size, ticker: c.cfg.ticker_on ? tx.ticker : null, name: c.cfg.name_on ? tx.name : null, clock: c.cfg.clock_on },
+    layers: layers(c), mix: c.cfg.mix || {},
+    gfx: { logo: c.logo ? path.join(MEDIA, c.logo) : null, pos: c.cfg.logo_pos, size: c.cfg.logo_size, ticker: tx.ticker, name: tx.name, clock: true },
   };
   st.cfg = cfg; fs.rmSync(cfg.dir, { recursive: true, force: true }); fs.mkdirSync(cfg.dir, { recursive: true });
   const env = { ...process.env, TV_CFG: JSON.stringify(cfg) };
@@ -66,36 +71,43 @@ export const setText = (id) => writeText(channel(id));
 
 function onMsg(id, m) {
   const c = channel(id), s = state(id); if (!c) return;
-  if (m.ev === 'up') { s.items = {}; pushLive(id); }
+  if (m.ev === 'up') { s.items = {}; const L = layers(c); for (const k in L) if (L[k] !== s.cfg?.layers[k]) tell(id, { do: 'kouch', k, on: L[k] }); tell(id, { do: 'son', mix: c.cfg.mix || {} }); pushLive(id); for (const f of ups) f(c); }
   if (m.ev === 'need') {
     const it = picker.take(id, now() + Math.round(m.left)); if (!it) return tell(id, { do: 'next', item: null });
     const tq = crypto.randomBytes(5).toString('hex'); s.items[tq] = s.pending = { ...it, tq, at: now() + Math.round(m.left) }; const k = Object.keys(s.items); if (k.length > 6) delete s.items[k[0]];
     tell(id, { do: 'next', item: { tq, url: path.join(MEDIA, it.file), duration: it.duration, audio: !!it.has_audio, gain: c.cfg.norm && it.gain ? Math.max(-12, Math.min(12, -16 - it.gain)).toFixed(1) : 0 } });
   }
   if (m.ev === 'show') {
-    if (s.live && m.what !== 'live') { log('ENFO', 'antre', `Fen live la: ${LABEL[s.live.slot]}`, id); fire(id, 'live', { channel: c.slug, on: false, source: s.live.slot }); s.live = null; }
+    if (s.live && m.what !== 'live') { log('ENFO', 'antre', `Fen live la: ${s.live.name}`, id); fire(id, 'live', { channel: c.slug, on: false, source: s.live.slot }); s.live = null; }
     s.shown = m.what;
     if (m.what === 'file') { const it = s.items[m.tq]; if (it) { s.on = { ...it, started: now() }; if (s.pending === it) s.pending = null; picker.startHistory(id, it, aud.countOf(id)); fire(id, 'song', { channel: c.slug, title: it.title, source: it.src }); } }
-    if (m.what === 'live') { s.on = null; s.live = { slot: m.slot, title: s.pubs.get(m.slot)?.title || 'An dirèk', started: now() }; picker.startHistory(id, { title: 'An dirèk', artist: LABEL[m.slot], src: 'live' }, aud.countOf(id)); log('ENFO', 'antre', `Sou antèn: ${LABEL[m.slot]}`, id); fire(id, 'live', { channel: c.slug, on: true, source: m.slot }); }
+    if (m.what === 'live' && s.live) { log('ENFO', 'antre', `Sou antèn: ${called(s, m.slot)}`, id); Object.assign(s.live, { slot: m.slot, name: called(s, m.slot) }); } // yon lòt kamera, menm live la
+    else if (m.what === 'live') { s.on = null; s.live = { slot: m.slot, name: called(s, m.slot), title: s.pubs.get(m.slot)?.title || 'An dirèk', started: now() }; picker.startHistory(id, { title: 'An dirèk', artist: s.live.name, src: 'live' }, aud.countOf(id)); log('ENFO', 'antre', `Sou antèn: ${s.live.name}`, id); fire(id, 'live', { channel: c.slug, on: true, source: m.slot }); }
     if (m.what === 'slate') { s.on = null; picker.endHistory(id, aud.countOf(id)); }
   }
-  if (m.ev === 'stall') { log('AVÈTI', 'antre', `Siyal la pa voye anyen ankò: ${LABEL[m.slot]}. Pwogram sekou a pran plas la.`, id); fire(id, 'source', { channel: c.slug, down: m.slot }); }
+  if (m.ev === 'stall') { log('AVÈTI', 'antre', `Siyal la pa voye anyen ankò: ${called(s, m.slot)}. Pwogram sekou a pran plas la.`, id); fire(id, 'source', { channel: c.slug, down: m.slot }); }
   if (m.ev === 'bad') log('ERÈ', 'motè', `Fichye a pa ka jwe: ${s.items[m.tq]?.title || ''} ${m.msg || ''}`, id);
   if (m.ev === 'err') log('ERÈ', 'ankodè', m.msg, id);
   if (m.ev === 'stat') Object.assign(s, { vu: m.vu, pos: m.pos, drop: m.drop, stat: Date.now() });
 }
 
 // ───────────── Antre live ─────────────
-function pushLive(id) {
-  const s = state(id), L = [...s.pubs.values()].sort((a, b) => RANK[a.slot] - RANK[b.slot]).map((p) => ({ url: rtmp(p.key), slot: p.slot }));
-  tell(id, { do: 'live', list: L });
+/**
+ * s.pick: sous moun nan chwazi nan Rejis la. San chwa (null), ankodè yo pase nan lòd RANK; "pwogram" kenbe pwogram nan menm si gen yon live.
+ * Yon telefòn ki sèvi kòm kamera pa janm pran antèn poukont li: se chwa a ki mete l.
+ */
+export function pushLive(id, fade = 0) {
+  const s = state(id), P = [...s.pubs.values()], first = s.pubs.get(s.pick), rest = P.filter((p) => p !== first && (!p.cam || p.slot === s.prev)).sort((a, b) => (RANK[a.slot] ?? 9) - (RANK[b.slot] ?? 9));
+  const L = s.pick === 'pwogram' ? [] : [...(first ? [first] : []), ...rest].map((p) => ({ url: rtmp(p.key), slot: p.slot }));
+  tell(id, { do: 'live', list: L, fade, hold: !L.length });
 }
+export function choose(id, slot, fade = 0) { const s = state(id), was = s.live?.slot; s.prev = slot && slot !== 'pwogram' && was !== slot ? was : null; s.pick = slot || null; pushLive(id, fade); }
 /** Nginx mande nou si yon ankodè gen dwa voye. */
 export function rtmpOn(b) {
   const k = byKey(String(b.name || '')); if (!k || !k.ch.enabled) { log('AVÈTI', 'antre', `Kle difizyon ki pa bon, depi ${b.addr}`); return false; }
-  if (k.slot === 'studio' && b.addr !== '127.0.0.1') return false;
-  const id = k.ch.id, s = state(id), pub = { slot: k.slot, key: b.name, addr: b.addr, started: now(), title: '' }; s.pubs.set(k.slot, pub);
-  setTimeout(async () => { if (s.pubs.get(k.slot) !== pub) return; pushLive(id); if (k.ch.cfg.rec) record(k.ch, pub); tech(pub); }, 300);
+  if ((k.slot === 'studio' || k.cam) && b.addr !== '127.0.0.1') return false;
+  const id = k.ch.id, s = state(id), pub = { slot: k.slot, key: b.name, addr: b.addr, started: now(), title: '', cam: k.cam, name: k.name }; s.pubs.set(k.slot, pub);
+  setTimeout(async () => { if (s.pubs.get(k.slot) !== pub) return; pushLive(id); if (k.ch.cfg.rec && !k.cam) record(k.ch, pub); tech(pub); }, 300);
   return true;
 }
 export function rtmpOff(b) { const k = byKey(String(b.name || '')); if (!k) return; const s = state(k.ch.id), p = s.pubs.get(k.slot); if (!p) return; s.pubs.delete(k.slot); p.stop?.(); pushLive(k.ch.id); }

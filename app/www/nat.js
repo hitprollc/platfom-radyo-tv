@@ -29,7 +29,22 @@ export const alerts = { can: !!N, set: (v) => call('alèt', v), state: () => cal
 export const upload = (s, path, prog) => (N ? call('monte', { url: s.url + '/api/v1' + path, key: s.key, pin: s.pin || '' }, prog) : new Promise((ok, no) => {
   const i = document.createElement('input'); i.type = 'file'; i.accept = 'audio/*,video/*'; i.oncancel = () => ok(null); i.onchange = () => { const f = i.files[0]; if (!f) return ok(null); const x = new XMLHttpRequest(); x.open('PUT', `${s.url}/api/v1${path}?name=${encodeURIComponent(f.name)}`); x.setRequestHeader('authorization', 'Bearer ' + s.key); x.upload.onprogress = (e) => prog(e.loaded / e.total); x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch { /* pa JSON */ } if (x.status < 300) ok({ name: f.name }); else no(new Error(j.error || 'Fichye a pa monte')); }; x.onerror = () => no(new Error('Sèvè a pa reponn')); x.send(f); }; i.click();
 }));
+const b64 = (b) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1)); r.onerror = () => no(r.error); r.readAsDataURL(b); });
+/** Voye done brit (vwa, moso videyo). Yon sèvè ki gen pwòp sètifika pa l bezwen kòd natif la pou sa. */
+async function bin(s, path, blob, head, ms) {
+  if (N) { try { return await call('voye', { url: s.url + path, method: 'PUT', headers: head, b64: await b64(blob), pin: s.pin || '', ms }); } catch { throw new Net('Sèvè a pa reponn'); } }
+  let r; try { r = await fetch(s.url + path, { method: 'PUT', headers: head, body: blob, credentials: 'omit', signal: AbortSignal.timeout(ms) }); } catch { throw new Net('Sèvè a pa reponn'); } return { s: r.status, b: await r.text() };
+}
+export async function put(s, path, blob, ms = 60000) { const r = await bin(s, '/api/v1' + path, blob, { authorization: 'Bearer ' + s.key, 'x-lang': LANG, 'content-type': 'application/octet-stream' }, ms); let j; try { j = JSON.parse(r.b); } catch { j = null; } if (r.s < 300 && j) return j; throw Object.assign(new Error(j?.error || 'Sèvè a pa reponn'), { http: r.s }); }
+/** Chemen moso live yo pran pou Voye (voye.js). */
+export const road = (s) => { const f = (r) => { if (r.s >= 300) throw Object.assign(new Error(String(r.s)), { http: r.s }); return JSON.parse(r.b); }; return { put: async (p, b) => f(await bin(s, '/api/pub/voye/' + p, b, { 'content-type': 'application/octet-stream' }, 20000)), post: async (p, b) => f(await raw({ ...s, key: '' }, 'POST', '/api/pub/voye/' + p, b, 20000)) }; };
+/** Ekran an pa dwe dòmi pandan yon live. */
+let lamp; export const awake = async (on) => { if (N) return void N.call(0, 'reveye', JSON.stringify({ on })); try { if (on) lamp = await navigator.wakeLock.request('screen'); else lamp?.release(); } catch { /* navigatè a pa gen li */ } };
 export const open = (url) => (N ? call('louvri', { url }) : Promise.resolve(window.open(url, '_blank', 'noopener')));
 export const allow = (pins) => N && call('pins', { L: pins });
-/** Koulè ba anwo a swiv tèm app la. */
-export const dark = () => N?.call(0, 'tèm', JSON.stringify({ fonse: getComputedStyle(document.documentElement).colorScheme === 'dark' }));
+/** Koulè ti ikon ki anwo ekran an: klè sou yon ekran fonse. */
+export const dark = (yes) => N?.call(0, 'tèm', JSON.stringify({ fonse: yes ?? getComputedStyle(document.documentElement).colorScheme === 'dark' }));
+/** Widget ki sou ekran telefòn nan: li li chif yo poukont li, isit la nou ba li tèks yo sèlman. */
+export const widget = (o) => N?.call(0, 'widget', JSON.stringify(o));
+/** Android mande moun nan si l vle widget la. False: ekran telefòn sa a pa konn fè sa. */
+export const pin = () => call('widget+').then((r) => r.ok);

@@ -22,7 +22,9 @@ const parse = (c) => c && { ...c, enabled: !!c.enabled, cfg: { ...DEFAULTS[c.typ
 export const channel = (id) => parse(get('SELECT * FROM channels WHERE id=?', +id));
 export const bySlug = (s) => parse(get('SELECT * FROM channels WHERE slug=?', String(s)));
 export const channels = (type) => (type ? all('SELECT * FROM channels WHERE type=? ORDER BY id', type) : all('SELECT * FROM channels ORDER BY id')).map(parse);
-export const byKey = (k) => { for (const c of channels('tv')) for (const s of ['main', 'back', 'studio']) if (c.cfg['key' + s] === k) return { ch: c, slot: s }; };
+/** Kle pwovizwa: telefòn ki sèvi kòm kamera. kle → { id: chèn, slot, name } */
+export const camKeys = new Map();
+export const byKey = (k) => { const m = camKeys.get(k); if (m) { const ch = channel(m.id); return ch && { ch, slot: m.slot, cam: true, name: m.name }; } for (const c of channels('tv')) for (const s of ['main', 'back', 'studio']) if (c.cfg['key' + s] === k) return { ch: c, slot: s }; };
 export const outputs = (id) => all('SELECT * FROM outputs WHERE channel_id=? ORDER BY bitrate DESC', id);
 
 export function slugify(s) { return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'chen'; }

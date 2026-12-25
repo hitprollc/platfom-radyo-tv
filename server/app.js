@@ -32,11 +32,11 @@ route('POST /api/pub/app', { pub: 1 }, (cx) => {
 });
 
 // ───────────── Vèsyon wèb la: menm app la, san enstale (iPhone, òdinatè) ─────────────
-const TYPE = { html: 'text/html; charset=utf-8', js: 'application/javascript; charset=utf-8', css: 'text/css; charset=utf-8', svg: 'image/svg+xml', png: 'image/png', webmanifest: 'application/manifest+json' };
+const TYPE = { html: 'text/html; charset=utf-8', js: 'application/javascript; charset=utf-8', css: 'text/css; charset=utf-8', svg: 'image/svg+xml', png: 'image/png', woff2: 'font/woff2', webmanifest: 'application/manifest+json' };
 export const CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src * data: blob:; media-src * blob:; connect-src *; font-src 'self'; manifest-src 'self'; worker-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 /** Yon fichye app la nan yon lang. app/bati.mjs sèvi avè l tou pou prepare vèsyon Android la. */
 export function file(rel, l) {
-  if (!/^(vendor\/)?[a-z0-9-]+\.[a-z]+$/.test(rel)) return null; const V = { 'vendor/preact.js': 'web/vendor/preact.js', 'vendor/hls.js': 'web/vendor/hls.js', 'ikon-192.png': 'web/ikon-192.png', 'ikon-512.png': 'web/ikon-512.png' }[rel], f = V ? path.join(ROOT, V) : path.join(WWW, rel); let b; try { b = fs.readFileSync(f); } catch { return null; }
+  if (!/^(vendor\/)?[a-z0-9-]+\.[a-z0-9]+$/.test(rel)) return null; const V = { 'vendor/preact.js': 'web/vendor/preact.js', 'vendor/hls.js': 'web/vendor/hls.js', 'voye.js': 'web/voye.js', 'ikon-192.png': 'web/ikon-192.png', 'ikon-512.png': 'web/ikon-512.png' }[rel], f = V ? path.join(ROOT, V) : path.join(WWW, rel); let b; try { b = fs.readFileSync(f); } catch { return null; }
   return l && DICT[l] && rel.endsWith('.js') ? translate(b.toString(), DICT[l], 'app-' + rel) : b;
 }
 const out = (cx, rel, l) => { const b = file(rel, l); need(b, 'Pa jwenn', 404); cx.res.setHeader('cache-control', 'no-cache'); if (rel.endsWith('.html')) cx.res.setHeader('content-security-policy', CSP); send(cx.res, 200, b, TYPE[rel.split('.').pop()] || 'application/octet-stream'); return cx.res; };

@@ -60,15 +60,17 @@ const esc = (s) => String(s).replace(/\\/g, '\\\\').replace(/:/g, '\\:').replace
 function encoder() {
   const g = C.gfx, fc = [], out = []; let v = '0:v';
   const inputs = ['-probesize', '32', '-analyzeduration', '0', '-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-s', `${W}x${H}`, '-r', String(fps), '-thread_queue_size', '16', '-i', 'pipe:3', '-probesize', '32', '-analyzeduration', '0', '-f', 's16le', '-ar', '48000', '-ac', '2', '-thread_queue_size', '64', '-i', 'pipe:4'];
+  // Tout kouch yo toujou la: nou limen oswa etenn yo san rekòmanse ankodè a.
+  const L = C.layers, en = (k) => `:enable=${L[k] ? 1 : 0}`;
   if (g.logo) {
     inputs.push('-loop', '1', '-framerate', '1', '-i', g.logo); const m = Math.round(H * .04), x = g.pos[1] === 'r' ? `W-w-${m}` : m, y = g.pos[0] === 't' ? m : `H-h-${m}`;
-    fc.push(`[2:v]scale=${Math.round(W * g.size / 100 / 2) * 2}:-2,format=yuva420p[lg]`, `[${v}][lg]overlay=${x}:${y}:shortest=0:eof_action=repeat[v1]`); v = 'v1';
+    fc.push(`[2:v]scale=${Math.round(W * g.size / 100 / 2) * 2}:-2,format=yuva420p[lg]`, `[${v}][lg]overlay@logo=${x}:${y}:shortest=0:eof_action=repeat${en('logo')}[v1]`); v = 'v1';
   }
-  const fs1 = Math.round(H * .036), D = (o) => 'drawtext=' + Object.entries({ fontfile: esc(C.font), fontcolor: 'white', ...o }).map(([k, x]) => `${k}=${x}`).join(':');
+  const fs1 = Math.round(H * .036), D = (k, o) => `drawtext@${k}=` + Object.entries({ fontfile: esc(C.font), fontcolor: 'white', ...o }).map(([k, x]) => `${k}=${x}`).join(':') + en(k);
   const chain = [];
-  if (g.ticker) { const bh = Math.round(H * .07); chain.push(`drawbox=x=0:y=ih-${bh}:w=iw:h=${bh}:color=0x12161f@0.88:t=fill`, D({ textfile: esc(g.ticker), reload: 1, expansion: 'none', fontsize: fs1, y: `h-${bh}+(${bh}-lh)/2`, x: `w-mod(t*${Math.round(W * .09)}\\,w+tw)` })); }
-  if (g.name) chain.push(D({ textfile: esc(g.name), reload: 1, expansion: 'none', fontsize: Math.round(H * .042), x: Math.round(W * .05), y: `h-${Math.round(H * .17)}`, box: 1, boxcolor: '0x' + C.accent + '@0.95', boxborderw: Math.round(H * .014) }));
-  if (g.clock) chain.push(D({ text: "'%{localtime\\:%H\\\\\\:%M}'", fontsize: fs1, x: g.pos === 'tl' && g.logo ? `w-tw-${Math.round(H * .04)}` : Math.round(H * .04), y: Math.round(H * .045), box: 1, boxcolor: 'black@0.55', boxborderw: 8 }));
+  if (g.ticker) { const bh = Math.round(H * .07); chain.push(`drawbox@ticker=x=0:y=ih-${bh}:w=iw:h=${bh}:color=0x12161f@0.88:t=fill${en('ticker')}`, D('ticker', { textfile: esc(g.ticker), reload: 1, expansion: 'none', fontsize: fs1, y: `h-${bh}+(${bh}-lh)/2`, x: `w-mod(t*${Math.round(W * .09)}\\,w+tw)` })); }
+  if (g.name) chain.push(D('name', { textfile: esc(g.name), reload: 1, expansion: 'none', fontsize: Math.round(H * .042), x: Math.round(W * .05), y: `h-${Math.round(H * .17)}`, box: 1, boxcolor: '0x' + C.accent + '@0.95', boxborderw: Math.round(H * .014) }));
+  if (g.clock) chain.push(D('clock', { text: "'%{localtime\\:%H\\\\\\:%M}'", fontsize: fs1, x: g.pos === 'tl' && g.logo ? `w-tw-${Math.round(H * .04)}` : Math.round(H * .04), y: Math.round(H * .045), box: 1, boxcolor: 'black@0.55', boxborderw: 8 }));
   if (chain.length) { fc.push(`[${v}]${chain.join(',')}[v2]`); v = 'v2'; }
   const R = C.outs; fc.push(`[${v}]split=${R.length}${R.map((_, i) => `[s${i}]`).join('')}`);
   R.forEach((r, i) => fc.push(`[s${i}]${r.w === W && r.h === H ? 'null' : `scale=${r.w}:${r.h}:flags=bicubic`}[o${i}]`));
@@ -82,8 +84,8 @@ function encoder() {
 let E = null, closing = false;
 function startEnc() {
   for (const r of C.outs) fs.mkdirSync(path.join(C.dir, r.name), { recursive: true });
-  const p = spawn('ffmpeg', encoder(), { stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'], env: { ...process.env, TZ: C.tz } });
-  E = { p, v: p.stdio[3], a: p.stdio[4], block: false }; for (const s of [E.v, E.a]) s.on('error', () => {});
+  const p = spawn('ffmpeg', encoder(), { stdio: ['pipe', 'ignore', 'pipe', 'pipe', 'pipe'], env: { ...process.env, TZ: C.tz } });
+  E = { p, v: p.stdio[3], a: p.stdio[4], block: false }; for (const s of [E.v, E.a, p.stdin]) s.on('error', () => {});
   let last = ''; p.stderr.on('data', (d) => { last = String(d).trim().slice(-400); });
   p.on('close', (c) => { if (closing) return; say({ ev: 'err', msg: `Ankodè a kanpe (${c}): ${last}` }); setTimeout(() => process.exit(1), 100); });
 }
@@ -100,7 +102,11 @@ function onSwitch(k, src) { if (shown === k) return; shown = k; say({ ev: 'show'
 function wantLive() {
   const w = liveList[0], has = (x) => x && liveList.some((l) => l.url === x.url);
   if (spare && (spare.dead || !has(spare))) { if (spare.dead) spareWait = Date.now() + 3000; spare.kill(); spare = null; }
-  if (live && !has(live)) { live.kill(); live = null; }
+  if (live && !has(live)) {
+    // Retounen nan pwogram nan: live la rete sou ekran an jiskaske pwochen videyo a pare.
+    if (!w && Date.now() < hold && !live.dead) { ask(); if (!nxt?.ready) return; }
+    live.kill(); live = null;
+  }
   if (!live && spare) { live = spare; spare = null; live.last = Date.now(); }
   if (w && !live) live = new Source({ live: true, ...w });
   // Yon dezyèm sous toujou cho: swa youn ki gen plis priyorite, swa sekou a.
@@ -110,7 +116,7 @@ function wantLive() {
   spare?.idle();
   if (live?.dead && !live.v.n) { const k = Date.now() - live.born; if (live.err) say({ ev: 'err', msg: 'Antre live: ' + live.err }); live.kill(); live = null; if (k < 3000) { const u = liveList.shift(); setTimeout(() => { if (u && !liveList.includes(u)) liveList.push(u); }, 3000); } }
 }
-let spare = null, spareWait = 0;
+let spare = null, spareWait = 0, hold = 0;
 function pull() {
   wantLive();
   if (live) {
@@ -141,15 +147,26 @@ function stamp(src) {
   const plane = (from, pw, ph, px, py, off, step, W2, base) => { for (let r = 0; r < ph; r++) { let i = from + r * pw, a = n + cn * 2 + r * step * w, o = base + (py + r) * W2 + px + off; for (let c = 0; c < pw; c++, i++, a += step, o++) { if (px + off + c < 0) continue; const al = (d[a] * fade) >> 8; if (al > 250) out[o] = d[i]; else if (al) out[o] = (d[i] * al + out[o] * (255 - al)) / 255; } } };
   plane(0, w, h, x, y, dx, 1, W, 0); plane(n, w / 2, h / 2, x / 2, y / 2, dx / 2, 2, W / 2, W * H); plane(n + cn, w / 2, h / 2, x / 2, y / 2, dx / 2, 2, W / 2, W * H * 5 / 4); return out;
 }
+// ───────────── Fonn ant de sous, ak volim yo ─────────────
+let fade = 0, fadeEnd = 0, mixT = null; const mix = { file: 1, live: 1, master: 1, ...C.mix };
+/** Dènye imaj ansyen sous la disparèt ti pa ti pa sou nouvo a. */
+function blend(to) {
+  const k = Math.min(256, Math.round((ticks - mixT.t) / mixT.n * 256)); if (k >= 256) { mixT = null; return to; }
+  const from = mixT.from, out = Buffer.allocUnsafe(FB), j = 256 - k; for (let i = 0; i < FB; i++) out[i] = (to[i] * k + from[i] * j) >> 8; return out;
+}
+function gain(a, g) { if (g === 1) return a; const o = Buffer.allocUnsafe(AB); for (let i = 0; i < AB; i += 2) { const x = a.readInt16LE(i) * g; o.writeInt16LE(x > 32767 ? 32767 : x < -32768 ? -32768 : x | 0, i); } return o; }
+const layer = (k, on) => { const T = k === 'ticker' ? ['drawbox@ticker', 'drawtext@ticker'] : [(k === 'logo' ? 'overlay@' : 'drawtext@') + k]; for (const t of T) E.p.stdin.write(`c${t} -1 enable ${on ? 1 : 0}\n`); };
 function tick() {
   ticks++;
   if (E.v.writableLength > FB * 12) { drop++; return; } // ankodè a twò lou pou sèvè a
-  const f = pull(); lastV = f.v; let a = f.a || silent;
+  const was = shown, old = lastV, f = pull(); lastV = f.v; let a = f.a || silent;
+  if (was !== shown && fade && Date.now() < fadeEnd) { mixT = { from: old, t: ticks, n: Math.max(1, Math.round(fade * fps / 1000)) }; fade = 0; }
+  if (a !== silent) a = gain(a, mix.master * (shown[0] === 'l' ? mix.live : mix.file));
   if (shown !== lastWas && f.a) { // ti monte dous pou son an pa fè "klak" lè sous la chanje
     a = Buffer.from(a); for (let i = 0; i < SPF; i++) for (let c = 0; c < 2; c++) { const o = i * 4 + c * 2; a.writeInt16LE(Math.round(a.readInt16LE(o) * i / SPF), o); } lastWas = shown;
   }
   if (ticks % 3 === 0) { let m = 0; for (let o = 0; o < AB; o += 32) m = Math.max(m, Math.abs(a.readInt16LE(o))); vu = Math.max(m / 32768, vu * .8); }
-  E.v.write(ban ? stamp(f.v) : f.v); E.a.write(a);
+  const img = mixT ? blend(f.v) : f.v; E.v.write(ban ? stamp(img) : img); E.a.write(a);
 }
 startEnc(); say({ ev: 'up' });
 const t0 = process.hrtime.bigint(); let n = 0;
@@ -166,7 +183,9 @@ process.on('message', (m) => {
   if (m.do === 'next') { if (nxt) nxt.kill(); nxt = m.item ? new Source(m.item) : null; if (!m.item) asked = Date.now() + 2000; }
   if (m.do === 'skip') { if (cur) { say({ ev: 'end', tq: cur.tq }); cur.kill(); cur = null; } }
   if (m.do === 'flush') { nxt?.kill(); nxt = null; asked = 0; }
-  if (m.do === 'live') { liveList = m.list; }
+  if (m.do === 'live') { liveList = m.list; fade = m.fade || 0; fadeEnd = Date.now() + 8000; hold = m.hold ? Date.now() + 6000 : 0; }
+  if (m.do === 'son') Object.assign(mix, m.mix);
+  if (m.do === 'kouch') layer(m.k, m.on);
   if (m.do === 'banye') {
     if (!m.on) { if (ban) ban.end = Math.min(ban.end || Infinity, Date.now()); return; }
     try { const d = fs.readFileSync(m.on.file); if (d.length === m.on.w * m.on.h * 2.5 && m.on.x + m.on.w <= W && m.on.y + m.on.h <= H) ban = { ...m.on, d, t0: Date.now(), end: m.secs ? Date.now() + m.secs * 1000 : 0, slide: m.slide }; } catch (e) { say({ ev: 'err', msg: 'Banyè: ' + e.message }); }

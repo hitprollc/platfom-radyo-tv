@@ -77,16 +77,16 @@ final class Rezo {
     }
   }
 
-  static JSONObject send(String url, String method, JSONObject headers, String body, String pin, int ms) throws Exception {
+  static JSONObject send(String url, String method, JSONObject headers, String body, String pin, int ms) throws Exception { return send(url, method, headers, body == null ? null : body.getBytes(StandardCharsets.UTF_8), pin, ms); }
+  static JSONObject send(String url, String method, JSONObject headers, byte[] body, String pin, int ms) throws Exception {
     HttpURLConnection c = open(url, pin, ms);
     try {
       c.setRequestMethod(method);
       if (headers != null) for (Iterator<String> i = headers.keys(); i.hasNext(); ) { String k = i.next(); c.setRequestProperty(k, headers.getString(k)); }
       if (body != null) {
-        byte[] b = body.getBytes(StandardCharsets.UTF_8);
         c.setDoOutput(true);
-        c.setFixedLengthStreamingMode(b.length);
-        c.getOutputStream().write(b);
+        c.setFixedLengthStreamingMode(body.length);
+        c.getOutputStream().write(body);
       }
       int s = c.getResponseCode();
       return new JSONObject().put("s", s).put("b", new String(all(s >= 400 ? c.getErrorStream() : c.getInputStream(), MAX), StandardCharsets.UTF_8));

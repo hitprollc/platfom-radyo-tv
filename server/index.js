@@ -28,13 +28,20 @@ import './koule.js';
 import './v1.js';
 import './mesaj.js';
 import './app.js';
+import './rejis.js';
+import './kamera.js';
+import './reg.js';
+import './ijans.js';
+import './chatekip.js';
+import './komand.js';
+import { resume as cams } from './kamera.js';
 import './public.js';
 
 // Yon live ki te koupe paske sèvè a te etenn: nou sove sa ki te deja anrejistre a.
 for (const f of fs.readdirSync(RUN)) {
   const p = path.join(RUN, f), r = /^rec-(?:tv-)?(\d+)-/.exec(f), c = r && channel(r[1]);
   if (c && fs.statSync(p).size > 200000) media.addMedia(c, p, { title: 'Live rekipere ' + new Date(fs.statSync(p).mtimeMs).toISOString().slice(0, 16).replace('T', ' '), folder: 'Anrejistreman', src: 'live' });
-  else if (/^(up|logo|rec|klip|vwa)-/.test(f)) fs.rmSync(p, { force: true });
+  else if (/^(up|logo|rec|klip|vwa|apesi|bann|pgm)-/.test(f)) fs.rmSync(p, { force: true });
 }
 if (!get('SELECT 1 FROM users LIMIT 1') && !setting('setup_code')) setting('setup_code', process.env.SETUP_CODE || crypto.randomBytes(5).toString('hex'));
 
@@ -68,7 +75,7 @@ process.on('SIGTERM', () => shutdown(0)); process.on('SIGINT', () => shutdown(0)
 process.on('unhandledRejection', (e) => { console.error(e); log('ERÈ', 'sistèm', e?.message || e); });
 
 server.listen(API_PORT, '127.0.0.1', async () => {
-  startInfra(); media.resume(); soutit.resume(); deyo.resume(); await tv.startAll(); rd.startAll(); for (const c of channels('rd')) if (c.cfg.intro_id) welcome(c.id).catch(() => {});
+  startInfra(); media.resume(); soutit.resume(); deyo.resume(); cams(); await tv.startAll(); rd.startAll(); for (const c of channels('rd')) if (c.cfg.intro_id) welcome(c.id).catch(() => {});
   setInterval(() => tv.tickHard((id) => rd.skip(id).catch(() => {})), 2000);
   log('ENFO', 'sistèm', `Platfòm nan limen sou pò ${PORT}`);
   if (setting('setup_code')) console.log(`\n  ══════════════════════════════════════\n   KÒD ENSTALASYON: ${setting('setup_code')}\n  ══════════════════════════════════════\n`);

@@ -10,6 +10,8 @@ import { exec } from './media.js';
 import * as tv from './tv.js';
 import * as aud from './audience.js';
 
+/** Chèn ki gen yon mesaj ijans sou ekran an: anyen pa ka ranplase l. */
+export const locked = new Set();
 const on = new Map(); // chèn → { id, until }
 const box = (s) => `fontfile=${FONT}:expansion=none:${s}`;
 /** Desine banyè a yon fwa, nan gwosè egzak ekran an. Motè a kole l sou chak imaj. */
@@ -33,7 +35,7 @@ async function render(c, b, W, H) {
   return { file: out + '.yuv', ...JSON.parse(fs.readFileSync(out + '.json', 'utf8')) };
 }
 export async function show(c, b) {
-  const g = tv.state(c.id).cfg; if (!g || !c.enabled) throw new Err(409, 'Chèn nan pa limen'); const r = await render(c, b, g.W, g.H), n = aud.countOf(c.id), t = now();
+  const g = tv.state(c.id).cfg; if (!g || !c.enabled) throw new Err(409, 'Chèn nan pa limen'); if (locked.has(c.id)) throw new Err(409, 'Gen yon mesaj ijans sou ekran an'); const r = await render(c, b, g.W, g.H), n = aud.countOf(c.id), t = now();
   tv.tell(c.id, { do: 'banye', on: r, secs: b.secs, slide: b.kind === 'flash' ? 'l' : 'f' }); on.set(c.id, { id: b.id, until: b.secs ? t + b.secs : Infinity }); update('banners', b.id, { shown: b.shown + 1, seen: b.seen + n, last: t }); log('ENFO', 'banyè', `Sou ekran: ${b.name} (${n} moun)`, c.id);
 }
 export function hide(id) { tv.tell(id, { do: 'banye', on: null }); on.delete(+id); }
@@ -58,4 +60,4 @@ route('PUT /api/ch/:ch/banners/:id/image', { can: ['grafik', 'pib'], n: 'chanje 
 });
 route('GET /api/ch/:ch/banners/:id/image', { see: ['grafik', 'pib', 'live'] }, (cx) => { const [, b] = B(cx); if (!b.image) throw new Err(404, 'Pa jwenn'); accel(cx.res, b.image, 'image/png'); return cx.res; });
 route('POST /api/ch/:ch/banners/:id/show', { can: ['grafik', 'pib', 'live'], n: 'montre yon banyè' }, async (cx) => { const [c, b] = B(cx); if (b.kind === 'image' && !b.image) throw new Err(400, 'Mete yon imaj anvan'); try { await show(c, b); } catch (e) { throw e.status ? e : new Err(400, e.message); } });
-route('POST /api/ch/:ch/banners/hide', { can: ['grafik', 'pib', 'live'], n: 'retire banyè a' }, (cx) => { hide(CH(cx).id); });
+route('POST /api/ch/:ch/banners/hide', { can: ['grafik', 'pib', 'live'], n: 'retire banyè a' }, (cx) => { const c = CH(cx); if (locked.has(c.id)) throw new Err(409, 'Gen yon mesaj ijans sou ekran an'); hide(c.id); });

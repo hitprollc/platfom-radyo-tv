@@ -25,6 +25,7 @@ final class Avi {
   static void channels(Context c, JSONObject p) {
     NotificationManager m = c.getSystemService(NotificationManager.class);
     m.createNotificationChannel(new NotificationChannel("alet", t(p, "alet"), NotificationManager.IMPORTANCE_HIGH));
+    m.createNotificationChannel(new NotificationChannel("ekip", t(p, "ekip"), NotificationManager.IMPORTANCE_HIGH));
     m.createNotificationChannel(new NotificationChannel("enfo", "Info", NotificationManager.IMPORTANCE_LOW));
     NotificationChannel k = new NotificationChannel("suiv", t(p, "koneksyon"), NotificationManager.IMPORTANCE_MIN);
     k.setShowBadge(false);
@@ -60,6 +61,11 @@ final class Avi {
       case "service": k = on ? "sevis1" : "sevis"; loud = !on; x = d.optString("name"); break;
       case "disk": k = "disk"; loud = true; x = d.optInt("used") + "%"; break;
       case "backup": k = "kopi"; loud = true; x = d.optString("error"); break;
+      case "team": team(c, p, s, d); return;
+      case "ijans":
+        if (d.optInt("on") != 1) return;
+        show(c, s.optString("id") + ":ijans", base(c, "alet", t(p, "ijans"), d.optString("who") + ": " + d.optString("text"), "/" + s.optString("id") + "/ijans").setSubText(s.optString("name")).build());
+        return;
       default: return;
     }
     String id = s.optString("id"), name = ch > 0 ? names.optString("" + ch, s.optString("name")) : s.optString("name"), tag = id + ":" + type + ":" + ch;
@@ -73,6 +79,14 @@ final class Avi {
       b.addAction(a.build());
     }
     show(c, tag, b.build());
+  }
+
+  /** Yon mesaj nan chat ekip la: pa pou moun ki ekri l la, ni lè app la deja devan je w. Mesaj ijans la gen pwòp notifikasyon pa l. */
+  private static void team(Context c, JSONObject p, JSONObject s, JSONObject d) {
+    int u = d.optInt("user");
+    if (Paj.devan || u > 0 && (u == s.optInt("uid") || d.optString("kind").equals("ijans"))) return;
+    int v = d.optInt("voice");
+    show(c, s.optString("id") + ":ekip", base(c, "ekip", d.optString("who"), v > 0 ? t(p, "vwa") + " (" + v + " s)" : d.optString("text"), "/" + s.optString("id") + "/chat").setSubText(s.optString("name")).build());
   }
 
   /** Sèvè a pa reponn, oswa li tounen. */

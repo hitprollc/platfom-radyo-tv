@@ -1,0 +1,23 @@
+// Kòmand vwa: moun nan pale, sèvè a di sa li konprann, epi se moun nan ki konfime. Anyen pa fèt poukont li.
+import { html, useEffect, useRef, useState } from '../../vendor/preact.js';
+import { LANG, api, lock, pref, put } from './nat.js';
+import { I, Ic, Mic, act, buzz, say, sheet } from './ek-baz.js';
+
+export const command = (s, c, done, type) => sheet({ t: 'Di sa w vle', el: (end) => html`<${Cmd} s=${s} c=${c} done=${done} type=${type} end=${end} />` });
+function Cmd({ s, c, done, type, end }) {
+  const [st, set] = useState(type ? 'ekri' : 'pare'), [r, sr] = useState(null), [q, sq] = useState(''), [lv, sl] = useState(0), mic = useRef(new Mic()), dead = useRef(false), ctx = useRef(), l = pref.get('langvwa', LANG), at = c ? '&ch=' + c.id : '';
+  const stop = async () => { if (st !== 'koute' && !mic.current.want) return; ctx.current?.close().catch(() => {}); ctx.current = null; const b = await mic.current.stop(); if (dead.current) return; if (!b) return set('pare'); set('tann'); try { const x = await put(s, `/command/voice?l=${l}${at}`, b, 90000); if (!dead.current) { sr(x); set('konprann'); } } catch (e) { if (!dead.current) { say(e.message, true); set('pare'); } } };
+  const last = useRef(); last.current = stop;
+  const start = async () => {
+    sr(null); buzz(20); try { if (!(await mic.current.start())) return; } catch (e) { return say(e.message, true); } if (dead.current) return void mic.current.stop(); set('koute');
+    // Moun nan fini pale: 1,3 segonn silans, epi mikwo a fèmen poukont li.
+    try { const A = ctx.current = new AudioContext(), a = A.createAnalyser(), B = new Uint8Array(1024); a.fftSize = 1024; A.createMediaStreamSource(mic.current.st).connect(a); let hot = 0, t0 = Date.now(); const k = setInterval(() => { if (ctx.current !== A) return clearInterval(k); a.getByteTimeDomainData(B); let m = 0; for (const x of B) m = Math.max(m, Math.abs(x - 128)); sl(Math.min(1, m / 50)); if (m > 14) hot = Date.now(); if ((hot && Date.now() - hot > 1300) || Date.now() - t0 > 15000) { clearInterval(k); last.current(); } }, 80); } catch { /* san mezi nivo a, moun nan peze pou fini */ }
+  };
+  useEffect(() => { if (!type) start(); return () => { dead.current = true; ctx.current?.close().catch(() => {}); mic.current.stop(); }; }, []);
+  const send = async (t, ch) => { if (!t.trim()) return; set('tann'); const x = await act(() => api(s, 'POST', '/command?' + (ch ? 'ch=' + ch : at.slice(1)), { text: t })); if (x) { sr(x); set('konprann'); } else set('ekri'); };
+  const run = async () => { if (r.risk && pref.get('fèmen', false) && !(await lock.ask(r.say).then(() => true, () => false))) return; set('fè'); const x = await act(() => api(s, r.call.method, r.call.path, r.call.body, 60000), 'Li fèt'); if (x) { end(); done?.(); } else set('konprann'); };
+  const box = html`<form class="r" onSubmit=${(e) => { e.preventDefault(); send(q); }}><input class="f" aria-label="Kòmand la" placeholder="relanse radyo a" autocapitalize="off" autocomplete="off" value=${q} onInput=${(e) => sq(e.target.value)} /><button class="gl ac" aria-label="Voye"><${Ic} d=${I.send} /></button></form>`;
+  if (st === 'konprann' && r) return html`<div class="mid">${r.text && html`<p class="mu">"${r.text}"</p>`}<p class="big2">${r.say}</p></div>${r.ask && html`<div class="wrap" style="justify-content:center">${r.ask.map((x) => html`<button class="chp" onClick=${() => send(r.text, x.id)}>${x.name}</button>`)}</div>`}${r.call && html`<button class=${'b pr big ' + (r.risk ? 'dg' : '')} onClick=${run}>Wi, fè sa</button>`}<button class="b" onClick=${() => (type ? set('ekri') : start())}>${r.call ? 'Non, di l ankò' : 'Di yon lòt bagay'}</button>`;
+  if (st === 'ekri') return html`${box}<div class="wrap">${['konbyen moun', 'relanse chèn nan', 'koupe dènye 5 minit yo'].map((x) => html`<button class="chp" onClick=${() => send(x)}>${x}</button>`)}</div><button class="b" onClick=${start}><${Ic} d=${I.mic} />Pale pito</button>`;
+  return html`<div class="mid"><button class=${'orb ' + (st === 'koute' ? 'on' : '')} style=${`--v:${lv}`} disabled=${st === 'tann' || st === 'fè'} aria-label=${st === 'koute' ? 'Fini' : 'Pale'} onClick=${st === 'koute' ? stop : start}>${st === 'tann' || st === 'fè' ? html`<span class="spin"></span>` : html`<${Ic} d=${I.mic} s=${46} />`}</button><p class="big2" role="status">${st === 'koute' ? 'M ap koute' : st === 'tann' ? 'Sèvè a ap li vwa a' : st === 'fè' ? 'M ap fè l' : 'Peze pou pale'}</p><p class="mu">${'Egzanp: "relanse radyo a", "koupe dènye 5 minit yo", "konbyen moun k ap gade".'}</p></div><button class="b" onClick=${() => { ctx.current?.close().catch(() => {}); ctx.current = null; mic.current.stop(); set('ekri'); }}><${Ic} d=${I.pen} />Ekri pito</button>`;
+}

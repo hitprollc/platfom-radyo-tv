@@ -79,6 +79,7 @@ public final class Siveye extends Service {
           if (ch > 0 && !names.has("" + ch)) names = Avi.names(s);
           Avi.event(Siveye.this, p, s, e, names);
           Avi.last(Siveye.this, s, e.getLong("id"));
+          if (ch > 0) Widget.refresh(Siveye.this);
         }
       } finally { c.disconnect(); }
     }
